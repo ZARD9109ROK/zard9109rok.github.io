@@ -77,6 +77,8 @@ office/
 ## 기술 메모
 
 - Firebase v10 모듈러 SDK를 CDN(`www.gstatic.com/firebasejs/10.12.5`)에서 동적 import 합니다.
-  연결 확인(`.info/connected`)까지 7초 안에 되지 않으면 로컬 모드로 전환합니다.
+  화면은 로컬 데모 상태로 먼저 뜨고, `.info/connected`가 `true`가 되는 순간 자동으로
+  공유 모드로 전환합니다. 연결이 늦거나 끊기면 로컬 모드로 계속 쓸 수 있고,
+  나중에 연결되면 다시 공유 모드로 바뀝니다.
 - 캐릭터 이동은 방 → 문 → 복도 → 문 → 방 경로를 따라 걷는 방식입니다.
 - 픽셀 아트는 `office-art.js`가 384×232 논리 픽셀 캔버스에 그립니다 (CSS에서 확대, `image-rendering: pixelated`).

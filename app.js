@@ -39,6 +39,7 @@
   const state = {
     mode: 'local',            // 'local' | 'live'
     connected: null,
+    connecting: false,
     meId: null,
     joined: false,
     members: new Map(),       // id -> {id,name,glyph,color,room,status,message,host,bot,ts}
@@ -414,7 +415,7 @@
   function pushBoard(member, text) {
     const item = {
       id: 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
-      name: member.name, glyph: member.glyph, color: member.color, text: text, ts: Date.now()
+      name: member.name, glyph: member.glyph, color: member.color, userId: member.id, text: text, ts: Date.now()
     };
     if (state.mode === 'live' && fb) {
       fb.push(fb.ref(fb.db, 'office/board'), item).catch(function () { toast('메모를 남기지 못했어요'); });
@@ -899,6 +900,9 @@
   /* ------------------------------ Firebase ------------------------------ */
   let fb = null;
   let lastSelfHeal = 0;
+  let liveSwitched = false;
+
+  const FIREBASE_SDK = 'https://www.gstatic.com/firebasejs/10.12.5/';
 
   function firebaseReady() {
     const c = window.FIREBASE_CONFIG || {};
@@ -906,11 +910,26 @@
     return !!(c.apiKey && c.databaseURL && !marker.test(String(c.apiKey)) && !marker.test(String(c.databaseURL)));
   }
 
+  function waitForConnection(ms) {
+    return new Promise(function (resolve) {
+      if (state.connected === true) return resolve(true);
+      if (!fb) return resolve(false);
+      let done = false;
+      const timer = setTimeout(function () { if (!done) { done = true; resolve(false); } }, ms);
+      fb.onValue(fb.ref(fb.db, '.info/connected'), function (snap) {
+        if (snap.val() === true && !done) { done = true; clearTimeout(timer); resolve(true); }
+      });
+    });
+  }
+
+  // 로컬 화면으로 먼저 뜨고, 실제 연결이 맺어지는 순간 공유 모드로 바꾼다
   async function connectLive() {
+    state.connecting = true;
+    setModeBadge();
     try {
       const [appMod, dbMod] = await Promise.all([
-        import('https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js'),
-        import('https://www.gstatic.com/firebasejs/10.12.5/firebase-database.js')
+        import(FIREBASE_SDK + 'firebase-app.js'),
+        import(FIREBASE_SDK + 'firebase-database.js')
       ]);
       const app = appMod.initializeApp(window.FIREBASE_CONFIG);
       const db = dbMod.getDatabase(app);
@@ -926,33 +945,80 @@
         limitToLast: dbMod.limitToLast
       };
 
-      // 실제 연결이 맺어질 때까지 잠시 확인 (오프라인·차단이면 로컬 모드)
-      const online = await new Promise(function (resolve) {
-        let done = false;
-        const timer = setTimeout(function () { if (!done) { done = true; resolve(false); } }, 7000);
-        dbMod.onValue(dbMod.ref(db, '.info/connected'), function (snap) {
-          if (snap.val() === true && !done) { done = true; clearTimeout(timer); resolve(true); }
-        });
-      });
-      if (!online) throw new Error('실시간 데이터베이스에 연결하지 못했습니다');
-
-      state.connected = true;
+      // 연결 상태를 계속 지켜본다 (처음 연결될 때, 끊겼다 붙을 때)
       dbMod.onValue(dbMod.ref(db, '.info/connected'), function (snap) {
-        state.connected = snap.val() === true;
-        setModeBadge();
+        const on = snap.val() === true;
+        state.connected = on;
+        if (on && state.mode !== 'live') enterLiveMode();
+        else setModeBadge();
       });
 
-      state.mode = 'live';
-      setModeBadge();
-      listenLive();
-      return true;
+      const online = await waitForConnection(9000);
+      state.connecting = false;
+      if (online) enterLiveMode();
+      else {
+        state.mode = 'local';
+        setModeBadge();
+        toast('실시간 연결이 늦어지고 있어요. 연결되면 자동으로 공유 모드로 바뀝니다.');
+      }
+      return online;
     } catch (err) {
       console.warn('[합동 비서실] 실시간 연결 실패:', err);
+      state.connecting = false;
       state.mode = 'local';
       setModeBadge();
       toast('실시간 연결에 실패해 로컬 모드로 시작할게요');
       return false;
     }
+  }
+
+  /** 로컬 데모 상태를 정리하고 공유 모드로 전환한다. */
+  function enterLiveMode() {
+    if (liveSwitched || !fb) return;
+    liveSwitched = true;
+    state.mode = 'live';
+    state.connecting = false;
+
+    // 아직 공유되지 않은 내 기록 (전환 직전 몇 초 사이에 남긴 것)
+    const myChat = state.chat.filter(function (m) { return m.userId === state.meId; });
+    const myBoard = state.board.filter(function (m) { return m.userId === state.meId; });
+
+    // 시뮬레이션 픽클과 로컬 기록 정리
+    BOTS.forEach(function (b) {
+      state.members.delete(b.id);
+      const a = state.actors.get(b.id);
+      if (a) { removeActorDom(a); state.actors.delete(b.id); }
+    });
+    state.chat = [];
+    state.board = [];
+    state.feed = [];
+    renderChat(true);
+    renderBoard();
+    renderFeed();
+    renderMembers();
+
+    listenLive();
+
+    if (state.joined && state.meId) {
+      const me = state.members.get(state.meId);
+      if (me) {
+        pushMember(me);
+        fb.onDisconnect(fb.ref(fb.db, 'office/members/' + me.id)).remove();
+      }
+      myChat.forEach(function (m) {
+        fb.push(fb.ref(fb.db, 'office/chat'), {
+          name: m.name, glyph: m.glyph, color: m.color, userId: m.userId, text: m.text, ts: m.ts
+        }).catch(function () {});
+      });
+      myBoard.forEach(function (m) {
+        fb.push(fb.ref(fb.db, 'office/board'), {
+          name: m.name, glyph: m.glyph, color: m.color, userId: m.userId, text: m.text, ts: m.ts
+        }).catch(function () {});
+      });
+    }
+
+    setModeBadge();
+    renderMembers();
   }
 
   function pushMember(member) {
@@ -1026,7 +1092,10 @@
     const text = $('modeText');
     const live = state.mode === 'live';
     badge.classList.toggle('is-live', live);
-    if (live && state.connected === false) {
+    if (state.connecting && !live) {
+      text.textContent = '연결 확인 중…';
+      badge.title = 'Firebase 실시간 데이터베이스에 연결하는 중이에요';
+    } else if (live && state.connected === false) {
       text.textContent = '재연결 중…';
       badge.title = '네트워크가 끊겨 다시 연결하는 중이에요';
     } else {
@@ -1083,10 +1152,6 @@
       ];
       store.set(K.feed, state.feed);
     }
-  }
-
-  function seedLive() {
-    state.members.set(HOST.id, Object.assign({}, HOST));
   }
 
   /* ------------------------------ 이벤트 연결 ------------------------------ */
@@ -1246,39 +1311,36 @@
   }
 
   /* ------------------------------ 시작 ------------------------------ */
-  async function boot() {
+  function boot() {
     buildRoomLabels();
     buildJoinerUI();
     bindEvents();
     updateUnits();
 
-    if (firebaseReady()) {
-      $('modeText').textContent = '연결 확인 중…';
-      const ok = await connectLive();
-      if (ok) seedLive(); else seedLocal();
-    } else {
-      seedLocal();
-    }
+    // 화면은 바로 띄우고(로컬 시뮬레이션), 실시간 연결은 뒤에서 확인해 전환한다
+    seedLocal();
     setModeBadge();
-
     syncActors();
     renderChat(true);
     renderBoard();
     renderFeed();
     renderMembers();
 
+    state.meId = uid();
     const saved = store.get(K.profile, null);
     if (saved && saved.name) {
-      state.meId = uid();
-      draft.name = saved.name; draft.glyph = saved.glyph || 'ㅍ';
-      draft.color = saved.color || '#7ec45a'; draft.room = saved.room || 'work';
+      draft.name = saved.name;
+      draft.glyph = saved.glyph || 'ㅍ';
+      draft.color = saved.color || '#7ec45a';
+      draft.room = saved.room || 'work';
       saveJoinSilent();
     } else {
-      state.meId = uid();
       setTimeout(openJoin, 450);
     }
 
     requestAnimationFrame(frame);
+
+    if (firebaseReady()) connectLive();
   }
 
   function saveJoinSilent() {
