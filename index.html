@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>합동 비서실 · 픽셀 오피스</title>
+<meta name="description" content="피니가 지키는 픽셀 오피스. 회의실·작업실·휴게실을 오가며 함께 쓰는 작은 비서실입니다.">
+<meta name="theme-color" content="#11151f">
+<meta property="og:title" content="합동 비서실 · 픽셀 오피스">
+<meta property="og:description" content="회의실·작업실·휴게실이 있는 픽셀 오피스에서 픽클들과 함께.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4' fill='%237ec45a'/%3E%3Ctext x='8' y='12' font-size='10' font-family='monospace' text-anchor='middle' fill='%231f2b17'%3E%E3%85%8D%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="page-glow" aria-hidden="true"></div>
+
+<header class="app-header">
+  <a class="brand" href="./" aria-label="합동 비서실 홈">
+    <span class="brand-mark" aria-hidden="true">ㅍ</span>
+    <span class="brand-text">
+      <strong>합동 비서실</strong>
+      <small>픽클들이 함께 쓰는 작은 오피스</small>
+    </span>
+  </a>
+  <div class="header-actions">
+    <button class="mode-badge" id="modeBadge" type="button" aria-live="polite">
+      <span class="mode-dot" aria-hidden="true"></span>
+      <span id="modeText">로컬 체험 모드</span>
+    </button>
+    <button class="btn btn-soft" id="btnProfile" type="button">내 픽클</button>
+  </div>
+</header>
+
+<main class="layout">
+
+  <!-- ─────────────── 오피스 맵 ─────────────── -->
+  <section class="card office-card" aria-label="오피스 맵">
+    <div class="stage" id="stage">
+      <canvas id="office" width="384" height="232" role="img"
+              aria-label="회의실, 작업실, 휴게실이 있는 픽셀 오피스. 방을 누르면 내 픽클이 그 방으로 이동합니다."></canvas>
+      <div class="overlay" id="overlay" aria-hidden="false"></div>
+      <div class="stage-hint" id="stageHint">방을 눌러 내 픽클을 옮겨 보세요</div>
+    </div>
+
+    <div class="mybar">
+      <div class="me-card" id="meCard">
+        <span class="me-badge" id="meBadge" aria-hidden="true">ㅍ</span>
+        <span class="me-text">
+          <strong id="meName">피니</strong>
+          <small id="meRoom">작업실</small>
+        </span>
+      </div>
+
+      <div class="status-row" role="group" aria-label="내 상태 바꾸기">
+        <button class="status-btn" data-status="대기 중" type="button"><i>✨</i>대기 중</button>
+        <button class="status-btn" data-status="회의 중" type="button"><i>🗣️</i>회의 중</button>
+        <button class="status-btn" data-status="작업 중" type="button"><i>💻</i>작업 중</button>
+        <button class="status-btn" data-status="휴식 중" type="button"><i>☕</i>휴식 중</button>
+      </div>
+
+      <form class="say-form" id="sayForm" autocomplete="off">
+        <label class="sr-only" for="sayInput">한마디 남기기</label>
+        <input id="sayInput" type="text" maxlength="120" placeholder="한마디 남기기…">
+        <button class="btn btn-primary" type="submit">보내기</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- ─────────────── 사이드 패널 ─────────────── -->
+  <aside class="card panel" aria-label="소통 패널">
+    <nav class="tabs" role="tablist" aria-label="패널 탭">
+      <button class="tab is-active" data-tab="chat" role="tab" aria-selected="true" type="button">채팅</button>
+      <button class="tab" data-tab="board" role="tab" aria-selected="false" type="button">게시판</button>
+      <button class="tab" data-tab="feed" role="tab" aria-selected="false" type="button">활동</button>
+      <button class="tab" data-tab="members" role="tab" aria-selected="false" type="button">픽클들</button>
+    </nav>
+
+    <!-- 채팅 -->
+    <section class="tab-panel is-active" id="panel-chat" role="tabpanel" aria-label="채팅">
+      <ul class="chat-list" id="chatList"></ul>
+      <form class="composer" id="chatForm" autocomplete="off">
+        <label class="sr-only" for="chatInput">메시지</label>
+        <input id="chatInput" type="text" maxlength="200" placeholder="함께 이야기해요…">
+        <button class="btn btn-primary" type="submit" aria-label="메시지 보내기">↑</button>
+      </form>
+    </section>
+
+    <!-- 게시판 -->
+    <section class="tab-panel" id="panel-board" role="tabpanel" aria-label="게시판" hidden>
+      <ul class="board-list" id="boardList"></ul>
+      <form class="composer" id="boardForm" autocomplete="off">
+        <label class="sr-only" for="boardInput">게시판 메모</label>
+        <input id="boardInput" type="text" maxlength="200" placeholder="게시판에 메모 남기기…">
+        <button class="btn btn-primary" type="submit" aria-label="메모 남기기">+</button>
+      </form>
+    </section>
+
+    <!-- 활동 -->
+    <section class="tab-panel" id="panel-feed" role="tabpanel" aria-label="활동" hidden>
+      <ul class="feed-list" id="feedList"></ul>
+    </section>
+
+    <!-- 픽클들 -->
+    <section class="tab-panel" id="panel-members" role="tabpanel" aria-label="픽클들" hidden>
+      <ul class="member-list" id="memberList"></ul>
+      <p class="panel-note">이름을 누르면 그 픽클에게 인사해요.</p>
+    </section>
+  </aside>
+</main>
+
+<footer class="app-footer">
+  <p><strong>합동 비서실</strong> · 픽셀 오피스</p>
+  <p class="foot-note">
+    공개 페이지라 개인정보(전화번호·주소·이메일)는 담지 않았어요.
+    <button class="link-btn" id="btnFirebase" type="button">실시간 연결 안내</button>
+  </p>
+</footer>
+
+<!-- ─────────────── 입장/프로필 모달 ─────────────── -->
+<div class="modal" id="joinModal" hidden>
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="joinTitle">
+    <div class="dialog-head">
+      <h2 id="joinTitle">합동 비서실에 입장</h2>
+      <p id="joinSub">이름과 자음, 색을 골라 주세요. 언제든 바꿀 수 있어요.</p>
+    </div>
+
+    <div class="join-body">
+      <div class="join-preview">
+        <canvas id="previewCanvas" width="64" height="64" aria-label="내 픽클 미리보기"></canvas>
+        <p id="previewName">피니</p>
+      </div>
+
+      <div class="join-fields">
+        <label class="field">
+          <span>이름</span>
+          <input id="nameInput" type="text" maxlength="10" placeholder="예: 피니" autocomplete="off">
+        </label>
+
+        <div class="field">
+          <span>자음</span>
+          <div class="glyph-grid" id="glyphGrid" role="group" aria-label="자음 선택"></div>
+        </div>
+
+        <div class="field">
+          <span>색</span>
+          <div class="swatch-grid" id="swatchGrid" role="group" aria-label="색 선택"></div>
+        </div>
+
+        <div class="field">
+          <span>있을 방</span>
+          <div class="room-picker" id="roomPicker" role="group" aria-label="방 선택"></div>
+        </div>
+      </div>
+    </div>
+
+    <p class="dialog-hint">실명 대신 닉네임을 쓰는 걸 추천해요. 입력한 이름은 이 페이지만의 표시 이름이에요.</p>
+
+    <div class="dialog-foot">
+      <button class="btn btn-ghost" id="joinSkip" type="button">그냥 둘러보기</button>
+      <button class="btn btn-primary" id="joinSave" type="button">입장하기</button>
+    </div>
+  </div>
+</div>
+
+<!-- ─────────────── 실시간 연결 안내 모달 ─────────────── -->
+<div class="modal" id="fbModal" hidden>
+  <div class="dialog dialog-wide" role="dialog" aria-modal="true" aria-labelledby="fbTitle">
+    <div class="dialog-head">
+      <h2 id="fbTitle">실시간 연결 안내</h2>
+      <p id="fbIntro">
+        <span id="fbIntroLocal" hidden>지금 이 페이지는 <strong>로컬 체험 모드</strong>예요. 방문자마다 자기 화면에서만 움직이고, 대화는 그 기기에 저장돼요.</span>
+        <span id="fbIntroLive" hidden>지금은 <strong>실시간 연결됨</strong> — Firebase Realtime Database(<code>pickle-office-428f6</code>)에 연결되어 있어요. 접속한 사람들이 같은 오피스에서 함께 움직이고 대화해요.</span>
+      </p>
+    </div>
+    <ol class="steps">
+      <li><strong>Firebase 프로젝트 만들기</strong> — <a href="https://console.firebase.google.com" target="_blank" rel="noopener noreferrer">console.firebase.google.com</a>에서 새 프로젝트를 만듭니다.</li>
+      <li><strong>Realtime Database 만들기</strong> — 빌드 → Realtime Database → 데이터베이스 만들기 (테스트 모드로 시작).</li>
+      <li><strong>웹 앱 등록</strong> — 프로젝트 설정 → 내 앱 → 웹 앱 추가 후 <code>firebaseConfig</code> 값을 복사합니다.</li>
+      <li><strong>설정 값 넣기</strong> — 지금은 이 프로젝트 값이 들어 있어요. 다른 프로젝트로 옮길 때 <code>firebase-config.js</code>의 <code>window.FIREBASE_CONFIG</code> 값만 바꾸면 됩니다.</li>
+      <li><strong>규칙 설정</strong> — Realtime Database 규칙에 아래를 붙여넣습니다. (공개 데모용 규칙이에요)</li>
+    </ol>
+    <pre class="code"><code>{
+  "rules": {
+    "office": {
+      ".read": true,
+      ".write": true
+    }
+  }
+}</code></pre>
+    <p class="dialog-hint" id="fbHint">설정을 채우고 페이지를 새로고침하면 배지가 <strong>실시간 연결됨</strong>으로 바뀌고, 접속한 사람들이 같은 오피스에서 만나요.</p>
+    <div class="dialog-foot">
+      <button class="btn btn-primary" id="fbClose" type="button">확인했어요</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="firebase-config.js"></script>
+<script src="office-art.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
