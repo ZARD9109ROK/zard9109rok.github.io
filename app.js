@@ -1023,7 +1023,7 @@
           name: raw.name || '픽클',
           glyph: raw.glyph || 'ㅍ',
           color: raw.color || '#7ec45a',
-          room: roomById(raw.room) ? raw.room : 'lounge',
+          room: ROOMS.some(function (r) { return r.id === raw.room; }) ? raw.room : 'lounge',
           status: STATUSES.indexOf(raw.status) >= 0 ? raw.status : '대기 중',
           message: raw.message || '',
           ts: raw.ts || Date.now(),
