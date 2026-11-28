@@ -71,7 +71,8 @@
   font-size: 11px;
   line-height: 1.45;
   color: var(--muted);
-  overflow-wrap: anywhere;
+  word-break: keep-all;
+  overflow-wrap: break-word;
 }
 
 .kpi-bar,
@@ -129,7 +130,8 @@
   font-size: 11.5px;
   line-height: 1.45;
   color: var(--muted);
-  overflow-wrap: anywhere;
+  word-break: keep-all;
+  overflow-wrap: break-word;
 }
 
 .dash-toggle {
@@ -172,7 +174,8 @@
   font-size: 13.5px;
   font-weight: 700;
   color: var(--ink);
-  overflow-wrap: anywhere;
+  word-break: keep-all;
+  overflow-wrap: break-word;
 }
 
 .chip {
@@ -188,7 +191,7 @@
 }
 .chip.is-quiet { color: var(--ink-soft); background: var(--paper-3); border-color: var(--line-strong); }
 
-.mon-status { margin: 0; font-size: 11.5px; line-height: 1.5; color: var(--ink-soft); overflow-wrap: anywhere; }
+.mon-status { margin: 0; font-size: 11.5px; line-height: 1.5; color: var(--ink-soft); word-break: keep-all; overflow-wrap: break-word; }
 
 .mon-link {
   align-self: flex-start;
@@ -282,7 +285,8 @@
   line-height: 1.5;
   color: var(--ink);
   cursor: pointer;
-  overflow-wrap: anywhere;
+  word-break: keep-all;
+  overflow-wrap: break-word;
 }
 .todo.is-done label { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 1px; }
 
@@ -430,8 +434,10 @@
 
 @media (max-width: 760px) {
   .dash { padding: 0 12px 8px; }
-  /* 대시보드 헤더: 상태 배지는 글자까지, 브랜드 글자는 숨겨 폭을 확보 */
-  .is-dash .brand-text { display: none; }
+  /* 대시보드 헤더: 상태 배지는 글자까지, 브랜드 글자는 짧게 */
+  .is-dash .brand-text { display: flex; }
+  .is-dash .brand-text strong { font-size: 15px; }
+  .is-dash .brand-text small { display: none; }
   .is-dash .mode-badge { gap: 6px; padding: 7px 10px; font-size: 10px; }
   .is-dash .mode-badge #modeText {
     position: static;
