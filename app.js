@@ -359,7 +359,7 @@
     if (!m) return;
     if (id === state.meId) { openJoin(); return; }
     const a = state.actors.get(id);
-    if (a) setBubble(a, m.message || (STATUS_ICON[m.status] + ' ' + m.status), 4000);
+    if (a) setBubble(a, m.message || (STATUS_ICON[m.status] + ' ' + m.status));
     toast(m.name + ' · ' + roomName(m.room) + ' · ' + m.status);
   }
 
@@ -368,7 +368,7 @@
     if (!m) return;
     if (id === state.meId) { openJoin(); return; }
     const a = state.actors.get(id);
-    if (a) setBubble(a, (m.message || STATUS_ICON[m.status] + ' ' + m.status), 4000);
+    if (a) setBubble(a, (m.message || STATUS_ICON[m.status] + ' ' + m.status));
     const mine = state.meId ? state.members.get(state.meId) : null;
     if (mine && mine.room !== m.room) {
       moveMe(m.room);
@@ -466,7 +466,7 @@
     m.message = text;
     m.ts = Date.now();
     const a = state.actors.get(m.id);
-    if (a) setBubble(a, text, 5000);
+    if (a) setBubble(a, text);
     if (state.mode === 'live') pushMember(m);
     updateMeBar();
     renderMembers();
@@ -754,7 +754,7 @@
     if (isNew) {
       pushFeed(member.name + '님이 입장했어요', '🚪');
       const a = state.actors.get(member.id);
-      if (a) setBubble(a, '안녕하세요! ' + member.name + '이에요', 4200);
+      if (a) setBubble(a, '안녕하세요! ' + member.name + '이에요');
       if (state.mode === 'local') {
         setTimeout(function () {
           const host = state.members.get('host');
