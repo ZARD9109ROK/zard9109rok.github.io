@@ -7,7 +7,7 @@
      그대로 통과시킨다(pass-through).
    ===================================================================== */
 
-const CACHE = 'habdong-office-v1';
+const CACHE = 'habdong-office-v2';
 
 /* 첫 설치 때 미리 받아 둘 최소 파일 (오프라인 첫 화면용) */
 const CORE = [
@@ -17,6 +17,9 @@ const CORE = [
   './app.js',
   './firebase-config.js',
   './manifest.webmanifest',
+  './dashboard/index.html',
+  './dashboard/dashboard.css',
+  './dashboard/dashboard.js',
   './icon-192.png',
   './icon-512.png',
   './icon-512-maskable.png',
@@ -77,7 +80,11 @@ self.addEventListener('fetch', (event) => {
       if (hit) return hit;
 
       if (req.mode === 'navigate') {
-        const shell = (await cache.match('./index.html')) || (await cache.match('./'));
+        // /dashboard/ 로 들어온 오프라인 방문은 대시보드 셸로, 그 외는 오피스 셸로
+        const dash = /\/dashboard(\/|$)/.test(url.pathname);
+        const shell = dash
+          ? ((await cache.match('./dashboard/index.html')) || (await cache.match('./index.html')))
+          : ((await cache.match('./index.html')) || (await cache.match('./')));
         if (shell) return shell;
       }
       return new Response('오프라인 상태예요. 연결을 확인한 뒤 다시 열어 주세요.', {

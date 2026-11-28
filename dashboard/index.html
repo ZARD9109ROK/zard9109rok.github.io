@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>대시보드 · 합동 비서실</title>
+<meta name="description" content="합동 비서실 대시보드 — 접속 현황, 중고 매물 모니터, 할 일 체크리스트, 최근 작업과 오피스 실시간 피드를 한 화면에서 봅니다.">
+<meta name="theme-color" content="#101520">
+<meta name="application-name" content="합동 비서실">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="합동 비서실">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="color-scheme" content="dark">
+<meta property="og:title" content="대시보드 · 합동 비서실">
+<meta property="og:description" content="접속 현황·매물 모니터·할 일·실시간 피드를 한 화면에.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4' fill='%237ec45a'/%3E%3Ctext x='8' y='12' font-size='9' font-family='monospace' text-anchor='middle' fill='%231f2b17'%3E%E2%96%A4%3C/text%3E%3C/svg%3E">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="../icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="../apple-touch-icon.png">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="../style.css?v=20261128k">
+<link rel="stylesheet" href="dashboard.css?v=20261128a">
+</head>
+<body>
+
+<div class="page-glow" aria-hidden="true"></div>
+
+<header class="app-header">
+  <a class="brand" href="../" aria-label="합동 비서실 홈">
+    <span class="brand-mark" aria-hidden="true">ㅍ</span>
+    <span class="brand-text">
+      <strong>합동 비서실</strong>
+      <small>대시보드 · 오늘의 상황판</small>
+    </span>
+  </a>
+  <div class="header-actions">
+    <button class="mode-badge" id="modeBadge" type="button" aria-live="polite">
+      <span class="mode-dot" aria-hidden="true"></span>
+      <span id="modeText">연결 확인 중…</span>
+    </button>
+    <a class="btn btn-soft hdr-nav" href="../">🏠 합동 비서실</a>
+  </div>
+</header>
+
+<main class="dash">
+
+  <h1 class="sr-only">합동 비서실 대시보드</h1>
+
+  <!-- ─────────────── 요약(KPI) ─────────────── -->
+  <section class="kpi-grid" aria-label="오늘의 요약">
+
+    <article class="card kpi">
+      <div class="kpi-top">
+        <span class="kpi-icon" aria-hidden="true">🧑‍💻</span>
+        <span class="kpi-label">접속 중인 픽클</span>
+      </div>
+      <p class="kpi-value"><strong id="kpiMembers">0</strong><span>명</span></p>
+      <p class="kpi-sub" id="kpiMembersSub">오피스에 접속한 사람 수</p>
+    </article>
+
+    <article class="card kpi">
+      <div class="kpi-top">
+        <span class="kpi-icon" aria-hidden="true">💬</span>
+        <span class="kpi-label">오피스 글·채팅</span>
+      </div>
+      <p class="kpi-value"><strong id="kpiPosts">0</strong><span>개</span></p>
+      <p class="kpi-sub" id="kpiPostsSub">채팅 0 · 게시판 0</p>
+    </article>
+
+    <article class="card kpi">
+      <div class="kpi-top">
+        <span class="kpi-icon" aria-hidden="true">🛒</span>
+        <span class="kpi-label">매물 트래커</span>
+      </div>
+      <p class="kpi-value"><strong id="kpiMonitors">0</strong><span>건</span></p>
+      <p class="kpi-sub" id="kpiMonitorsSub">등록된 중고 매물 모니터</p>
+    </article>
+
+    <article class="card kpi">
+      <div class="kpi-top">
+        <span class="kpi-icon" aria-hidden="true">✅</span>
+        <span class="kpi-label">할 일 진행률</span>
+      </div>
+      <p class="kpi-value"><strong id="kpiTodos">0/0</strong><span id="kpiTodosPct"></span></p>
+      <div class="kpi-bar" aria-hidden="true"><i id="kpiTodoBar"></i></div>
+      <p class="kpi-sub" id="kpiTodosSub">오늘 할 일을 체크해 보세요</p>
+    </article>
+
+  </section>
+
+  <div class="dash-grid">
+
+    <div class="dash-col">
+
+      <!-- ─────────────── 매물 모니터 ─────────────── -->
+      <section class="card dash-card" aria-labelledby="monTitle">
+        <div class="dash-head">
+          <div class="dash-head-text">
+            <h2 id="monTitle">🛒 중고 매물 모니터</h2>
+            <p class="dash-sub" id="monSub">목표가 이하로 나오면 바로 확인해 보세요</p>
+          </div>
+          <button class="btn btn-ghost dash-toggle" id="monToggle" type="button">+ 매물 추가</button>
+        </div>
+
+        <ul class="mon-list" id="monList"></ul>
+        <p class="dash-empty" id="monEmpty" hidden>아직 등록된 매물이 없어요. 오른쪽 위 <strong>+ 매물 추가</strong>로 하나 넣어 보세요.</p>
+
+        <form class="dash-form" id="monForm" hidden autocomplete="off">
+          <div class="dash-fields two">
+            <label class="dash-field">
+              <span>매물 이름</span>
+              <input id="monName" type="text" maxlength="60" placeholder="예: HP 오피스젯 프로 8710" required>
+            </label>
+            <label class="dash-field">
+              <span>목표 가격 (원)</span>
+              <input id="monTarget" type="number" min="0" step="1000" inputmode="numeric" placeholder="150000">
+            </label>
+          </div>
+          <label class="dash-field">
+            <span>상태·메모</span>
+            <input id="monStatus" type="text" maxlength="120" placeholder="예: 대기 중 (현재 시세 27~33만원대)">
+          </label>
+          <label class="dash-field">
+            <span>바로가기 링크</span>
+            <input id="monUrl" type="url" maxlength="300" placeholder="https://…">
+          </label>
+          <div class="dash-form-foot">
+            <button class="btn btn-ghost" id="monCancel" type="button">취소</button>
+            <button class="btn btn-primary" type="submit">추가</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- ─────────────── 할 일 ─────────────── -->
+      <section class="card dash-card" aria-labelledby="todoTitle">
+        <div class="dash-head">
+          <div class="dash-head-text">
+            <h2 id="todoTitle">✅ 비서실 할 일</h2>
+            <p class="dash-sub" id="todoSub">0개 중 0개 완료</p>
+          </div>
+          <span class="todo-pct" id="todoPct">0%</span>
+        </div>
+
+        <div class="bar" role="progressbar" aria-labelledby="todoTitle" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="todoBarWrap"><i id="todoBar"></i></div>
+
+        <ul class="todo-list" id="todoList"></ul>
+        <p class="dash-empty" id="todoEmpty" hidden>할 일이 모두 지워졌어요. 아래에 새 할 일을 적어 보세요.</p>
+
+        <form class="todo-add" id="todoForm" autocomplete="off">
+          <label class="sr-only" for="todoInput">새 할 일</label>
+          <input id="todoInput" type="text" maxlength="100" placeholder="새 할 일을 적고 Enter…">
+          <button class="btn btn-primary" type="submit">추가</button>
+        </form>
+      </section>
+
+    </div>
+
+    <div class="dash-col">
+
+      <!-- ─────────────── 최근 작업 ─────────────── -->
+      <section class="card dash-card" aria-labelledby="mileTitle">
+        <div class="dash-head">
+          <div class="dash-head-text">
+            <h2 id="mileTitle">🤖 비서실 최근 작업</h2>
+            <p class="dash-sub">공개해도 되는 소식만 모았어요</p>
+          </div>
+        </div>
+        <ul class="mile-list">
+          <li class="mile">
+            <span class="mile-icon" aria-hidden="true">📊</span>
+            <span class="mile-body"><strong>대시보드 오픈</strong><small>접속 현황·매물 모니터·할 일을 한 화면에. 오피스 헤더에서 바로 이동</small></span>
+            <time class="mile-time" datetime="2026-11-28">11.28</time>
+          </li>
+          <li class="mile">
+            <span class="mile-icon" aria-hidden="true">📲</span>
+            <span class="mile-body"><strong>안드로이드 홈 화면 앱(PWA) 설치 지원</strong><small>매니페스트·앱 아이콘·서비스 워커, 주소창 없는 전체 화면으로 열려요</small></span>
+            <time class="mile-time" datetime="2026-11-28">11.28</time>
+          </li>
+          <li class="mile">
+            <span class="mile-icon" aria-hidden="true">🐱</span>
+            <span class="mile-body"><strong>페르시안 고양이 네 마리, 털색 다양화</strong><small>화이트·실버 친칠라·바이컬러·카오스 — 작업실 책상에 나란히</small></span>
+            <time class="mile-time" datetime="2026-11-28">11.28</time>
+          </li>
+          <li class="mile">
+            <span class="mile-icon" aria-hidden="true">🏢</span>
+            <span class="mile-body"><strong>3D 미니어처 오피스 리뉴얼</strong><small>회의실·작업실·대표실·휴게실 네 방과 입구, 방을 눌러 이동</small></span>
+            <time class="mile-time" datetime="2026-11-28">11.28</time>
+          </li>
+        </ul>
+      </section>
+
+      <!-- ─────────────── 실시간 피드 ─────────────── -->
+      <section class="card dash-card" aria-labelledby="feedTitle">
+        <div class="dash-head">
+          <div class="dash-head-text">
+            <h2 id="feedTitle">📡 오피스 실시간 피드</h2>
+            <p class="dash-sub" id="feedSub">최근 소식</p>
+          </div>
+          <a class="btn btn-ghost dash-toggle" href="../">오피스 가기</a>
+        </div>
+        <ul class="feed-list dash-feed" id="dashFeed"></ul>
+        <p class="dash-empty" id="feedEmpty" hidden>아직 올라온 소식이 없어요. 오피스에 들어가면 여기에 쌓입니다.</p>
+      </section>
+
+    </div>
+  </div>
+
+  <p class="dash-note">
+    이 페이지는 <strong>공개 페이지</strong>예요. 이름·연락처·주소 같은 개인정보 없이, 함께 보면 좋은 것만 담았습니다.
+    실시간 데이터는 Firebase Realtime Database(<code>office/…</code>, <code>dashboard/…</code>)에 저장됩니다.
+  </p>
+
+</main>
+
+<footer class="app-footer">
+  <p><strong>합동 비서실</strong> · 대시보드</p>
+  <p class="foot-note"><a class="link-btn" href="../">3D 오피스로 돌아가기</a> · 공개 데모 데이터만 사용해요.</p>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="../firebase-config.js"></script>
+<script src="dashboard.js?v=20261128a"></script>
+</body>
+</html>

@@ -193,6 +193,7 @@ body {
   backdrop-filter: blur(10px);
 }
 .btn-soft:hover { background: rgba(255, 255, 255, .13); }
+.btn-soft.hdr-nav { text-decoration: none; }
 .btn-ghost { background: transparent; border-color: var(--line-strong); color: var(--ink-soft); }
 .btn-ghost:hover { background: rgba(36, 29, 22, .05); }
 .btn:focus-visible { outline: 3px solid #6d9fd8; outline-offset: 2px; }
