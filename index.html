@@ -3,14 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>합동 비서실 · 픽셀 오피스</title>
-<meta name="description" content="피니가 지키는 픽셀 오피스. 회의실·작업실·휴게실을 오가며 함께 쓰는 작은 비서실입니다.">
-<meta name="theme-color" content="#11151f">
-<meta property="og:title" content="합동 비서실 · 픽셀 오피스">
-<meta property="og:description" content="회의실·작업실·휴게실이 있는 픽셀 오피스에서 픽클들과 함께.">
+<title>합동 비서실 · 3D 오피스</title>
+<meta name="description" content="피니가 지키는 3D 미니어처 오피스. 회의실·작업실·대표실·휴게실을 오가며 함께 쓰는 작은 비서실입니다.">
+<meta name="theme-color" content="#12161f">
+<meta property="og:title" content="합동 비서실 · 3D 오피스">
+<meta property="og:description" content="회의실·작업실·대표실·휴게실이 있는 3D 미니어처 오피스에서 픽클들과 함께.">
 <meta property="og:type" content="website">
+<meta property="og:image" content="office-bg.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4' fill='%237ec45a'/%3E%3Ctext x='8' y='12' font-size='10' font-family='monospace' text-anchor='middle' fill='%231f2b17'%3E%E3%85%8D%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="preload" as="image" href="office-bg.webp" type="image/webp">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -36,13 +38,22 @@
 
 <main class="layout">
 
-  <!-- ─────────────── 오피스 맵 ─────────────── -->
-  <section class="card office-card" aria-label="오피스 맵">
+  <!-- ─────────────── 3D 오피스 ─────────────── -->
+  <section class="card office-card" aria-label="3D 오피스">
     <div class="stage" id="stage">
-      <canvas id="office" width="384" height="232" role="img"
-              aria-label="회의실, 작업실, 휴게실이 있는 픽셀 오피스. 방을 누르면 내 픽클이 그 방으로 이동합니다."></canvas>
-      <div class="overlay" id="overlay" aria-hidden="false"></div>
-      <div class="stage-hint" id="stageHint">방을 눌러 내 픽클을 옮겨 보세요</div>
+      <div class="scene" id="scene">
+        <picture>
+          <source srcset="office-bg.webp" type="image/webp">
+          <img id="officeBg" src="office-bg.png" width="1200" height="1200"
+               alt="회의실, 작업실, 대표실, 휴게실, 입구가 있는 미니어처 3D 오피스. 네 명의 페르시안 고양이가 작업실 책상에서 일하고, 파란 청룡이 대표실 책상에 앉아 있습니다.">
+        </picture>
+        <div class="scene-shade" aria-hidden="true"></div>
+
+        <div class="spots" id="spots" role="group" aria-label="방 이동"></div>
+        <div class="actors" id="actors"></div>
+
+        <div class="stage-hint" id="stageHint">방 표시를 눌러 내 픽클을 옮겨 보세요</div>
+      </div>
     </div>
 
     <div class="mybar">
@@ -112,7 +123,7 @@
 </main>
 
 <footer class="app-footer">
-  <p><strong>합동 비서실</strong> · 픽셀 오피스</p>
+  <p><strong>합동 비서실</strong> · 3D 미니어처 오피스</p>
   <p class="foot-note">
     공개 페이지라 개인정보(전화번호·주소·이메일)는 담지 않았어요.
     <button class="link-btn" id="btnFirebase" type="button">실시간 연결 안내</button>
@@ -129,7 +140,7 @@
 
     <div class="join-body">
       <div class="join-preview">
-        <canvas id="previewCanvas" width="64" height="64" aria-label="내 픽클 미리보기"></canvas>
+        <span class="preview-avatar" id="previewAvatar" aria-hidden="true">ㅍ</span>
         <p id="previewName">피니</p>
       </div>
 
@@ -200,7 +211,6 @@
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
 <script src="firebase-config.js"></script>
-<script src="office-art.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
