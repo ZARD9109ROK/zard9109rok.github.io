@@ -544,21 +544,23 @@ body {
 
 /* ───────────────────────────── 내 상태 바 ───────────────────────────── */
 .mybar {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    'me status'
+    'say say';
   align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
-  padding: 13px 15px;
+  gap: 11px 14px;
+  padding: 13px 15px 15px;
   background: var(--paper);
   border-top: 1px solid var(--line);
 }
 
 .me-card {
+  grid-area: me;
   display: flex;
   align-items: center;
   gap: 9px;
-  padding-right: 13px;
-  border-right: 1px solid var(--line);
 }
 .me-badge {
   width: 34px; height: 34px;
@@ -584,7 +586,13 @@ body {
   white-space: nowrap;
 }
 
-.status-row { display: flex; gap: 6px; flex-wrap: wrap; }
+.status-row {
+  grid-area: status;
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
 .status-btn {
   display: inline-flex;
   align-items: center;
@@ -611,11 +619,10 @@ body {
 .status-btn:focus-visible { outline: 3px solid #6d9fd8; outline-offset: 1px; }
 
 .say-form {
+  grid-area: say;
   display: flex;
   gap: 7px;
-  margin-left: auto;
-  flex: 1 1 210px;
-  min-width: 170px;
+  width: 100%;
 }
 .say-form input {
   flex: 1;
@@ -1163,12 +1170,15 @@ code {
   .layout { padding: 0 12px 22px; gap: 12px; }
   .card { border-radius: 18px; }
   .stage { border-radius: 18px 18px 0 0; }
-  .mybar { padding: 11px; gap: 9px; }
-  .me-card { border-right: 0; padding-right: 0; width: 100%; }
+  .mybar {
+    padding: 11px;
+    gap: 9px;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'me' 'status' 'say';
+  }
   .me-text small { max-width: none; }
-  .status-row { order: 3; width: 100%; }
+  .status-row { justify-content: space-between; }
   .status-btn { flex: 1; justify-content: center; padding: 8px 4px; font-size: 10px; }
-  .say-form { order: 4; width: 100%; flex-basis: auto; margin-left: 0; }
   .panel { height: 56vh; min-height: 340px; }
   .dialog { padding: 18px; border-radius: 18px; }
   .join-body { grid-template-columns: 1fr; }
