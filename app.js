@@ -151,6 +151,12 @@
     return word + (jong === 0 ? '는' : '은');
   }
 
+  // 말풍선 유지 시간(ms). 주소에 ?bubble=8000 처럼 붙이면 바꿀 수 있다 (확인용)
+  const BUBBLE_MS = (function () {
+    const m = /[?&]bubble=(\d{3,6})/.exec(location.search);
+    return m ? Number(m[1]) : 4200;
+  })();
+
   let toastTimer = null;
   function toast(message) {
     const t = $('toast');
@@ -298,7 +304,7 @@
 
   function setBubble(actor, text, ms) {
     if (!actor) return;
-    actor.bubble = { text: text, until: Date.now() + (ms || 4200) };
+    actor.bubble = { text: text, until: Date.now() + (ms || BUBBLE_MS) };
     renderBubble(actor);
   }
 
