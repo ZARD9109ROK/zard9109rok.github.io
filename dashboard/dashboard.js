@@ -80,7 +80,7 @@
     if (v >= 10000) {
       var man = Math.floor(v / 10000);
       var rest = v % 10000;
-      return man + '만' + (rest ? ' ' + rest.toLocaleString('ko-KR') + '원' : ' 원');
+      return man + '만' + (rest ? ' ' + rest.toLocaleString('ko-KR') + '원' : '\u00A0원');
     }
     return won(v);
   }
