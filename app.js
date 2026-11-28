@@ -19,12 +19,12 @@
     {
       id: 'ceo', name: '대표실', emoji: '🐉',
       spot: { x: 79, y: 41 },
-      anchors: [{ x: 68.5, y: 27 }, { x: 60.5, y: 33 }, { x: 82, y: 33 }]
+      anchors: [{ x: 60.5, y: 35 }, { x: 78, y: 36 }, { x: 68, y: 39 }]
     },
     {
       id: 'work', name: '작업실', emoji: '💻',
       spot: { x: 51.5, y: 50 },
-      anchors: [{ x: 37, y: 45 }, { x: 62, y: 43 }, { x: 54.5, y: 57 }, { x: 37, y: 63.5 }]
+      anchors: [{ x: 36, y: 41.5 }, { x: 62, y: 39 }, { x: 54.5, y: 51.5 }, { x: 36.5, y: 58 }]
     },
     {
       id: 'lounge', name: '휴게실', emoji: '☕',
@@ -179,7 +179,7 @@
       b.dataset.room = r.id;
       b.style.left = r.spot.x + '%';
       b.style.top = r.spot.y + '%';
-      b.setAttribute('aria-label', r.name + '으로 이동');
+      b.setAttribute('aria-label', josa(r.name, 'ro') + ' 이동');
 
       const wave = el('span', 'spot-wave');
       wave.setAttribute('aria-hidden', 'true');
@@ -212,7 +212,7 @@
       const n = counts[r.id] || 0;
       r.countEl.textContent = n ? String(n) : '';
       r.el.classList.toggle('is-current', !!me && me.room === r.id);
-      r.el.setAttribute('aria-label', r.name + '으로 이동' + (n ? ' · ' + n + '명' : ''));
+      r.el.setAttribute('aria-label', josa(r.name, 'ro') + ' 이동' + (n ? ' · ' + n + '명' : ''));
     });
   }
 
