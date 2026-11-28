@@ -1279,9 +1279,13 @@
         return;
       }
       installPrompt.prompt();
-      try { await installPrompt.userChoice; } catch (e) { /* 무시 */ }
+      let choice = null;
+      try { choice = await installPrompt.userChoice; } catch (e) { /* 무시 */ }
       installPrompt = null;
       row.hidden = true;
+      if (!choice || choice.outcome !== 'accepted') {
+        toast('설치는 브라우저 메뉴(⋮)의 ‘앱 설치’ 또는 ‘홈 화면에 추가’로 언제든 할 수 있어요.');
+      }
     });
   }
 
