@@ -930,6 +930,16 @@ body {
 .app-footer p { margin: 0; }
 .app-footer strong { color: #cfd8e8; font-family: var(--pixel); font-weight: 400; }
 .foot-note { color: #75829a; }
+.foot-note[hidden] { display: none; }
+.install-btn { color: #cbe7a8; }
+
+/* 홈 화면 앱(standalone) 모드 — 상태 표시줄·홈 인디케이터 영역 확보 */
+@media (display-mode: standalone) {
+  body {
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+}
 
 /* ───────────────────────────── 모달 ───────────────────────────── */
 .modal {

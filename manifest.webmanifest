@@ -1,0 +1,37 @@
+{
+  "id": "./",
+  "name": "합동 비서실",
+  "short_name": "합동 비서실",
+  "description": "피니가 지키는 3D 미니어처 오피스. 회의실·작업실·대표실·휴게실을 오가며 픽클들과 함께 쓰는 작은 비서실입니다.",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#101520",
+  "theme_color": "#101520",
+  "categories": ["productivity", "social"],
+  "prefer_related_applications": false,
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

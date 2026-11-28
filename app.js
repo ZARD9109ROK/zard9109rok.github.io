@@ -1228,6 +1228,63 @@
     }
   }
 
+  /* ------------------------- PWA: 서비스 워커/설치 -------------------------
+     · sw.js 는 네트워크 우선이라 파일을 고치면 다음 접속에 바로 반영된다.
+     · 안드로이드 크롬이 설치 조건을 만족하면 beforeinstallprompt 가 오고,
+       그때 푸터의 "홈 화면에 앱으로 설치" 버튼을 보여 준다. */
+  let installPrompt = null;
+
+  function registerServiceWorker() {
+    if (!('serviceWorker' in navigator)) return;
+    if (location.protocol !== 'https:' && location.hostname !== 'localhost') return;
+    navigator.serviceWorker.register('./sw.js', { scope: './' }).then(function (reg) {
+      reg.addEventListener('updatefound', function () {
+        const worker = reg.installing;
+        if (!worker) return;
+        worker.addEventListener('statechange', function () {
+          if (worker.state === 'installed' && navigator.serviceWorker.controller) {
+            worker.postMessage('skip-waiting');
+          }
+        });
+      });
+    }).catch(function (err) {
+      console.warn('[합동 비서실] 서비스 워커 등록 실패:', err && err.message);
+    });
+  }
+
+  function setupInstallButton() {
+    const row = $('installRow');
+    const btn = $('btnInstall');
+    if (!row || !btn) return;
+
+    const standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)
+      || window.navigator.standalone === true;
+    if (standalone) return;
+
+    window.addEventListener('beforeinstallprompt', function (e) {
+      e.preventDefault();
+      installPrompt = e;
+      row.hidden = false;
+    });
+
+    window.addEventListener('appinstalled', function () {
+      installPrompt = null;
+      row.hidden = true;
+      toast('홈 화면에 설치했어요. 아이콘을 눌러 바로 열 수 있어요.');
+    });
+
+    btn.addEventListener('click', async function () {
+      if (!installPrompt) {
+        toast('브라우저 메뉴(⋮)의 "앱 설치" 또는 "홈 화면에 추가"를 눌러 주세요.');
+        return;
+      }
+      installPrompt.prompt();
+      try { await installPrompt.userChoice; } catch (e) { /* 무시 */ }
+      installPrompt = null;
+      row.hidden = true;
+    });
+  }
+
   /* ------------------------------ 시작 ------------------------------ */
   function boot() {
     buildSpots();
@@ -1257,6 +1314,9 @@
     }
 
     setInterval(tick, 900);
+
+    registerServiceWorker();
+    setupInstallButton();
 
     if (firebaseReady()) connectLive();
   }
