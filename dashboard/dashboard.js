@@ -267,7 +267,8 @@
     targetIn.step = '1000';
     targetIn.inputMode = 'numeric';
     var statusIn = input('text', m.status, '예: 대기 중', 120);
-    var urlIn = input('url', m.url, 'https://…', 300);
+    var urlIn = input('text', m.url, 'https://…', 300);
+    urlIn.inputMode = 'url';
 
     var row = el('div', 'dash-fields two');
     row.appendChild(field('매물 이름', nameIn));
