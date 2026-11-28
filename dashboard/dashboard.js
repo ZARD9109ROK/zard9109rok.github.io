@@ -35,6 +35,9 @@
     feed: []
   };
 
+  /* 첫 응답이 오기 전에는 0을 단정하지 않는다 */
+  var loaded = { members: false, todos: false };
+
   var fb = null;          // Firebase 모듈 묶음
   var db = null;
   var connected = false;
@@ -157,10 +160,15 @@
 
   function renderKpis() {
     /* 접속 중인 픽클 */
-    $('kpiMembers').textContent = String(state.members);
-    $('kpiMembersSub').textContent = state.members
-      ? '지금 오피스에 접속해 있어요'
-      : '지금은 접속 중인 픽클이 없어요';
+    if (loaded.members) {
+      $('kpiMembers').textContent = String(state.members);
+      $('kpiMembersSub').textContent = state.members
+        ? '지금 오피스에 접속해 있어요'
+        : '지금은 접속 중인 픽클이 없어요';
+    } else {
+      $('kpiMembers').textContent = '–';
+      $('kpiMembersSub').textContent = '오피스에 접속한 사람 수';
+    }
 
     /* 오피스 글·채팅 */
     $('kpiPosts').textContent = String(state.chat + state.board);
@@ -173,14 +181,20 @@
 
     /* 할 일 진행률 */
     var s = todoStats();
-    $('kpiTodos').textContent = s.done + '/' + s.total;
-    $('kpiTodoBar').style.width = s.pct + '%';
-    $('kpiTodosSub').textContent = s.total
-      ? (s.done === s.total ? '모두 마쳤어요 🎉' : s.pct + '% · ' + (s.total - s.done) + '개 남았어요')
-      : '아래에서 첫 할 일을 적어 보세요';
+    if (loaded.todos) {
+      $('kpiTodos').textContent = s.done + '/' + s.total;
+      $('kpiTodoBar').style.width = s.pct + '%';
+      $('kpiTodosSub').textContent = s.total
+        ? (s.done === s.total ? '모두 마쳤어요 🎉' : s.pct + '% · ' + (s.total - s.done) + '개 남았어요')
+        : '아래에서 첫 할 일을 적어 보세요';
+    } else {
+      $('kpiTodos').textContent = '–';
+      $('kpiTodoBar').style.width = '0%';
+      $('kpiTodosSub').textContent = '오늘 할 일을 체크해 보세요';
+    }
 
     /* 할 일 카드 머리 */
-    $('todoSub').textContent = s.total + '개 중 ' + s.done + '개 완료';
+    $('todoSub').textContent = loaded.todos ? (s.total + '개 중 ' + s.done + '개 완료') : '불러오는 중…';
     $('todoPct').textContent = s.pct + '%';
     $('todoBar').style.width = s.pct + '%';
     $('todoBarWrap').setAttribute('aria-valuenow', String(s.pct));
@@ -419,6 +433,7 @@
     /* 접속 중인 픽클 (onDisconnect 로 사라지므로 presence 그대로) */
     fb.onValue(fb.ref(db, 'office/members'), function (snap) {
       state.members = Object.keys(snap.val() || {}).length;
+      loaded.members = true;
       renderKpis();
     });
 
@@ -450,6 +465,7 @@
     fb.onValue(fb.ref(db, 'dashboard/todos'), function (snap) {
       state.todos = listFromSnapshot(snap)
         .sort(function (a, b) { return (num(a.ts) || 0) - (num(b.ts) || 0); });
+      loaded.todos = true;
       renderTodos();
     });
   }
