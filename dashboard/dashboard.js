@@ -36,7 +36,7 @@
   };
 
   /* 첫 응답이 오기 전에는 0을 단정하지 않는다 */
-  var loaded = { members: false, todos: false };
+  var loaded = { members: false, todos: false, monitors: false, posts: false };
 
   var fb = null;          // Firebase 모듈 묶음
   var db = null;
@@ -171,13 +171,23 @@
     }
 
     /* 오피스 글·채팅 */
-    $('kpiPosts').textContent = String(state.chat + state.board);
-    $('kpiPostsSub').textContent = '채팅 ' + state.chat + ' · 게시판 ' + state.board;
+    if (loaded.posts) {
+      $('kpiPosts').textContent = String(state.chat + state.board);
+      $('kpiPostsSub').textContent = '채팅 ' + state.chat + ' · 게시판 ' + state.board;
+    } else {
+      $('kpiPosts').textContent = '–';
+      $('kpiPostsSub').textContent = '채팅 · 게시판에 쌓인 글';
+    }
 
     /* 매물 트래커 */
-    $('kpiMonitors').textContent = String(state.monitors.length);
-    var summary = monitorSummary();
-    $('kpiMonitorsSub').textContent = summary || '등록된 중고 매물 모니터';
+    if (loaded.monitors) {
+      $('kpiMonitors').textContent = String(state.monitors.length);
+      var summary = monitorSummary();
+      $('kpiMonitorsSub').textContent = summary || '등록된 중고 매물 모니터';
+    } else {
+      $('kpiMonitors').textContent = '–';
+      $('kpiMonitorsSub').textContent = '등록된 중고 매물 모니터';
+    }
 
     /* 할 일 진행률 */
     var s = todoStats();
@@ -440,10 +450,12 @@
     /* 채팅·게시판 글 수 */
     fb.onValue(fb.query(fb.ref(db, 'office/chat'), fb.limitToLast(200)), function (snap) {
       state.chat = Object.keys(snap.val() || {}).length;
+      loaded.posts = true;
       renderKpis();
     });
     fb.onValue(fb.query(fb.ref(db, 'office/board'), fb.limitToLast(200)), function (snap) {
       state.board = Object.keys(snap.val() || {}).length;
+      loaded.posts = true;
       renderKpis();
     });
 
@@ -458,6 +470,7 @@
     fb.onValue(fb.ref(db, 'dashboard/monitors'), function (snap) {
       state.monitors = listFromSnapshot(snap)
         .sort(function (a, b) { return (num(a.ts) || 0) - (num(b.ts) || 0); });
+      loaded.monitors = true;
       renderMonitors();
     });
 
