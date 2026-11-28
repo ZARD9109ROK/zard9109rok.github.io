@@ -1177,6 +1177,22 @@ code {
   .brand-text strong { font-size: 17px; }
   .brand-text small { display: none; }
   .mode-badge { font-size: 10px; padding: 7px 10px; }
+  /* 대시보드 버튼이 들어갈 자리를 내주려고, 모바일에서는 상태 배지를 점만 남긴다
+     (글자는 화면에서만 숨기고 스크린리더에는 그대로 읽힌다. 배지를 누르면 안내 창이 열린다) */
+  body:not(.is-dash) .mode-badge { padding: 9px; gap: 0; }
+  body:not(.is-dash) .mode-badge #modeText {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+  }
+  body:not(.is-dash) .mode-badge .mode-dot { width: 8px; height: 8px; }
+  .hdr-nav { padding: 8px 10px; font-size: 11px; }
   .btn-soft { padding: 8px 11px; font-size: 11.5px; }
   .layout { padding: 0 12px 22px; gap: 12px; }
   .card { border-radius: 18px; }

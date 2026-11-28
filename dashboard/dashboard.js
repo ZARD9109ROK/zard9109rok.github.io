@@ -174,10 +174,9 @@
     /* 할 일 진행률 */
     var s = todoStats();
     $('kpiTodos').textContent = s.done + '/' + s.total;
-    $('kpiTodosPct').textContent = s.total ? s.pct + '%' : '';
     $('kpiTodoBar').style.width = s.pct + '%';
     $('kpiTodosSub').textContent = s.total
-      ? (s.done === s.total ? '오늘 할 일을 모두 마쳤어요 🎉' : (s.total - s.done) + '개 남았어요')
+      ? (s.done === s.total ? '모두 마쳤어요 🎉' : s.pct + '% · ' + (s.total - s.done) + '개 남았어요')
       : '아래에서 첫 할 일을 적어 보세요';
 
     /* 할 일 카드 머리 */
