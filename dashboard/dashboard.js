@@ -39,6 +39,7 @@
   var db = null;
   var connected = false;
   var connectedOnce = false;
+  var waitedLong = false;
   var seedTried = false;
   var toastTimer = null;
 
@@ -128,7 +129,7 @@
     } else if (fb && connectedOnce) {
       text.textContent = '재연결 중…';
       badge.title = '네트워크가 끊겨 다시 연결하는 중이에요';
-    } else if (fb) {
+    } else if (fb && waitedLong) {
       text.textContent = '연결 안 됨';
       badge.title = '실시간 연결이 되지 않았어요. 새로고침하면 다시 시도합니다.';
     } else {
@@ -512,7 +513,7 @@
 
       /* 연결이 계속 안 되면 "연결 확인 중…"에 머무르지 않게 한다 */
       setTimeout(function () {
-        if (!connected) setBadge();
+        if (!connected) { waitedLong = true; setBadge(); }
       }, 12000);
     } catch (err) {
       console.warn('[대시보드] 실시간 연결 실패:', err);
