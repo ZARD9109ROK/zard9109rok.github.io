@@ -24,17 +24,17 @@
     {
       id: 'work', name: '작업실', emoji: '💻',
       spot: { x: 51.5, y: 50 },
-      anchors: [{ x: 36, y: 41.5 }, { x: 62, y: 39 }, { x: 54.5, y: 51.5 }, { x: 36.5, y: 58 }]
+      anchors: [{ x: 36, y: 41.5 }, { x: 62, y: 39 }, { x: 55.5, y: 52.5 }, { x: 36.5, y: 58 }]
     },
     {
       id: 'lounge', name: '휴게실', emoji: '☕',
-      spot: { x: 73, y: 76.5 },
+      spot: { x: 76, y: 80 },
       anchors: [{ x: 66, y: 72 }, { x: 74, y: 70 }, { x: 70, y: 79 }]
     },
     {
       id: 'entrance', name: '입구', emoji: '🚪',
-      spot: { x: 18, y: 80 },
-      anchors: [{ x: 18, y: 79 }, { x: 26, y: 82 }]
+      spot: { x: 21, y: 80.5 },
+      anchors: [{ x: 14.5, y: 78.5 }, { x: 26.5, y: 82.5 }]
     }
   ];
 
