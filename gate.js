@@ -40,6 +40,7 @@
   var authed = readAuth();
   var callbacks = [];
   var busy = false;
+  var gateEl = null;
 
   /* ------------------------------ 스타일 ------------------------------ */
   var STYLE = [
@@ -329,17 +330,30 @@
   }
 
   /* ------------------------------ 시작 ------------------------------ */
-  injectStyle();
-  if (!authed) {
-    showGate();
-  } else {
+  try {
+    injectStyle();
+    if (!authed) {
+      showGate();
+    } else {
+      root.classList.remove('pin-locked');
+      root.classList.add('pin-open');
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', bindLockButtons);
+    } else {
+      bindLockButtons();
+    }
+  } catch (err) {
+    /* 잠금 화면을 그리지 못해 화면이 비는 것보다는, 열어 두고 사이트를 쓴다 */
+    console.warn('[PIN] 잠금 화면을 그리지 못했습니다:', err);
+    authed = true;
     root.classList.remove('pin-locked');
     root.classList.add('pin-open');
-  }
-
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', bindLockButtons);
-  } else {
-    bindLockButtons();
+    var pending = callbacks.slice();
+    callbacks.length = 0;
+    pending.forEach(function (fn) {
+      try { fn(); } catch (e) { /* 무시 */ }
+    });
   }
 })();
