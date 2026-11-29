@@ -97,6 +97,8 @@
     id: 'host', name: '피니', glyph: 'ㅍ', color: '#7ec45a',
     room: 'work', status: '작업 중', message: '오늘 할 일 정리 중', host: true, ts: Date.now()
   };
+  /* 이제 이 비서실에는 대표님 한 분만 들어온다 — 기본 프로필은 대표실의 대표님 */
+  const CEO_PROFILE = { name: '종원 대표', glyph: 'ㄷ', color: '#e9b96a', room: 'ceo' };
   const BOTS = [
     { id: 'bot-rumi', name: '루미', glyph: 'ㄹ', color: '#b39ddb', room: 'meeting', status: '회의 중', message: '회의 자료 정리' },
     { id: 'bot-sogeum', name: '소금', glyph: 'ㅅ', color: '#8fbfe8', room: 'work', status: '작업 중', message: '할 일 목록 정리' },
@@ -475,19 +477,21 @@
   /* ------------------------------ UI 갱신 ------------------------------ */
   function updateMeBar() {
     const m = state.meId ? state.members.get(state.meId) : null;
-    const badge = $('meBadge'), nameEl = $('meName'), roomEl = $('meRoom');
+    const badge = $('meBadge'), nameEl = $('meName'), roomEl = $('meRoom'), ceoTag = $('ceoTag');
     if (!m) {
       badge.textContent = '?';
       badge.style.background = '#e8e2d0';
       badge.style.color = '#8a7a66';
       nameEl.textContent = '입장 전';
-      roomEl.textContent = '오른쪽 위 ‘내 픽클’을 눌러 주세요';
+      roomEl.textContent = 'PIN을 넣으면 바로 입장해요';
+      if (ceoTag) ceoTag.hidden = true;
       return;
     }
     badge.textContent = m.glyph;
     badge.style.background = m.color;
     badge.style.color = '#17260f';
     nameEl.textContent = m.name;
+    if (ceoTag) ceoTag.hidden = false;
     const bits = [roomName(m.room)];
     if (m.message) bits.push(m.message);
     roomEl.textContent = bits.join(' · ');
@@ -589,7 +593,7 @@
       const main = el('span', 'member-main');
       const name = el('span', 'member-name');
       name.appendChild(el('span', null, m.name));
-      if (m.id === state.meId) name.appendChild(el('span', 'tag', '나'));
+      if (m.id === state.meId) name.appendChild(el('span', 'tag', '👑 대표'));
       if (m.host) name.appendChild(el('span', 'tag', '호스트'));
       main.appendChild(name);
       main.appendChild(el('span', 'member-sub', roomName(m.room) + (m.message ? ' · ' + m.message : '')));
@@ -702,7 +706,7 @@
       ? '이름·자음·색을 바꾸면 오피스에 바로 반영돼요.'
       : '이름과 자음, 색을 골라 주세요. 언제든 바꿀 수 있어요.';
     $('joinSave').textContent = editing ? '저장' : '입장하기';
-    $('joinSkip').textContent = editing ? '취소' : '그냥 둘러보기';
+    $('joinSkip').textContent = '취소';
     $('nameInput').value = draft.name;
     syncJoinerUI();
     $('joinModal').hidden = false;
@@ -711,18 +715,15 @@
 
   function closeJoin() { $('joinModal').hidden = true; }
 
-  function saveJoin(skip) {
+  function saveJoin() {
     let name = draft.name.trim();
-    if (!skip && !name) {
+    if (!name) {
       $('nameInput').focus();
-      toast('이름을 먼저 정해 주세요');
+      toast('이름을 정해 주세요');
       return;
     }
-    if (skip) {
-      if (state.joined) { closeJoin(); return; }
-      name = '손님';
-      if (!draft.glyph) draft.glyph = 'ㅎ';
-    }
+    // 예전에 ‘손님’으로 저장된 기록이 있어도 대표님으로 고쳐 준다
+    if (name === '손님') name = CEO_PROFILE.name;
     if (name.length > 10) name = name.slice(0, 10);
 
     const isNew = !state.joined;
@@ -1179,8 +1180,8 @@
     });
 
     $('btnProfile').addEventListener('click', openJoin);
-    $('joinSave').addEventListener('click', function () { saveJoin(false); });
-    $('joinSkip').addEventListener('click', function () { saveJoin(true); });
+    $('joinSave').addEventListener('click', function () { saveJoin(); });
+    $('joinSkip').addEventListener('click', closeJoin);
     $('btnFirebase').addEventListener('click', function () { $('fbModal').hidden = false; });
     $('modeBadge').addEventListener('click', function () { $('fbModal').hidden = false; });
     $('fbClose').addEventListener('click', function () { $('fbModal').hidden = true; });
@@ -1188,14 +1189,14 @@
     document.querySelectorAll('.modal').forEach(function (modal) {
       modal.addEventListener('click', function (e) {
         if (e.target !== modal) return;
-        if (modal.id === 'joinModal') saveJoin(true);
+        if (modal.id === 'joinModal') closeJoin();
         else modal.hidden = true;
       });
     });
 
     document.addEventListener('keydown', function (e) {
       if (e.key !== 'Escape') return;
-      if (!$('joinModal').hidden) saveJoin(true);
+      if (!$('joinModal').hidden) closeJoin();
       else if (!$('fbModal').hidden) $('fbModal').hidden = true;
     });
 
@@ -1307,15 +1308,20 @@
 
     state.meId = uid();
     const saved = store.get(K.profile, null);
-    if (saved && saved.name) {
-      draft.name = saved.name;
-      draft.glyph = saved.glyph || 'ㅍ';
-      draft.color = saved.color || '#7ec45a';
-      draft.room = roomById(saved.room) ? saved.room : 'work';
-      saveJoinSilent();
-    } else {
-      setTimeout(openJoin, 450);
-    }
+    const savedName = saved && typeof saved.name === 'string' ? saved.name.trim() : '';
+    // ‘손님’은 옛 둘러보기 기록 — 대표님 프로필로 바로잡는다
+    const keepCustom = !!savedName && savedName !== '손님' && savedName !== '입장 전';
+    const mine = keepCustom ? {
+      name: savedName.slice(0, 10),
+      glyph: saved.glyph || CEO_PROFILE.glyph,
+      color: saved.color || CEO_PROFILE.color,
+      room: roomById(saved.room) ? saved.room : CEO_PROFILE.room
+    } : CEO_PROFILE;
+    draft.name = mine.name;
+    draft.glyph = mine.glyph;
+    draft.color = mine.color;
+    draft.room = mine.room;
+    saveJoinSilent();
 
     setInterval(tick, 900);
 
@@ -1336,10 +1342,20 @@
       pushMember(member);
       fb.onDisconnect(fb.ref(fb.db, 'office/members/' + member.id)).remove();
     }
+    store.set(K.profile, { name: member.name, glyph: member.glyph, color: member.color, room: member.room });
     syncActors();
     updateMeBar();
     renderMembers();
   }
 
-  boot();
+  /* PIN 인증을 통과하기 전에는 오피스를 시작하지 않는다 */
+  function start() {
+    if (window.PickleGate && !window.PickleGate.authed()) {
+      window.PickleGate.onUnlock(boot);
+    } else {
+      boot();
+    }
+  }
+
+  start();
 })();

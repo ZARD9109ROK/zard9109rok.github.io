@@ -23,9 +23,20 @@
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preload" as="image" href="office-bg.webp?v=20261129a" type="image/webp">
-<link rel="stylesheet" href="style.css?v=20261128n">
+<link rel="stylesheet" href="style.css?v=20261129b">
+<!-- 대표 전용 PIN 잠금: 인증 전에는 본문을 아예 그리지 않는다 -->
+<style id="pinLockStyle">html.pin-locked{overflow:hidden;background:#0b1018}html.pin-locked body>*:not(#pinGate){visibility:hidden!important}</style>
+<script>
+(function(){
+try{var v=JSON.parse(localStorage.getItem('pickleOffice.auth.v1')||'null');
+if(v&&v.ok===true)document.documentElement.classList.add('pin-open');
+else document.documentElement.classList.add('pin-locked');}catch(e){document.documentElement.classList.add('pin-locked');}
+})();
+</script>
 </head>
 <body>
+
+<script src="gate.js?v=20261129b"></script>
 
 <div class="page-glow" aria-hidden="true"></div>
 
@@ -44,6 +55,7 @@
     </button>
     <a class="btn btn-soft hdr-nav" id="btnDashboard" href="dashboard/" aria-label="대시보드 열기">📊 대시보드</a>
     <button class="btn btn-soft" id="btnProfile" type="button">내 픽클</button>
+    <button class="btn btn-soft pin-lock-btn" id="btnLock" type="button" data-pin-lock title="다시 잠그기" aria-label="다시 잠그기">🔒</button>
   </div>
 </header>
 
@@ -71,7 +83,10 @@
       <div class="me-card" id="meCard">
         <span class="me-badge" id="meBadge" aria-hidden="true">ㅍ</span>
         <span class="me-text">
-          <strong id="meName">피니</strong>
+          <span class="me-name-row">
+            <strong id="meName">피니</strong>
+            <em class="ceo-tag" id="ceoTag" hidden>👑 대표</em>
+          </span>
           <small id="meRoom">작업실</small>
         </span>
       </div>
@@ -184,8 +199,8 @@
     <p class="dialog-hint">실명 대신 닉네임을 쓰는 걸 추천해요. 입력한 이름은 이 페이지만의 표시 이름이에요.</p>
 
     <div class="dialog-foot">
-      <button class="btn btn-ghost" id="joinSkip" type="button">그냥 둘러보기</button>
-      <button class="btn btn-primary" id="joinSave" type="button">입장하기</button>
+      <button class="btn btn-ghost" id="joinSkip" type="button">취소</button>
+      <button class="btn btn-primary" id="joinSave" type="button">저장</button>
     </div>
   </div>
 </div>
@@ -225,6 +240,6 @@
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
 <script src="firebase-config.js"></script>
-<script src="app.js?v=20261128j"></script>
+<script src="app.js?v=20261129b"></script>
 </body>
 </html>

@@ -20,10 +20,21 @@
 <link rel="icon" type="image/png" sizes="192x192" href="../icon-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="../apple-touch-icon.png">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-<link rel="stylesheet" href="../style.css?v=20261128n">
-<link rel="stylesheet" href="dashboard.css?v=20261128f">
+<link rel="stylesheet" href="../style.css?v=20261129b">
+<link rel="stylesheet" href="dashboard.css?v=20261129b">
+<!-- 대표 전용 PIN 잠금: 인증 전에는 본문을 아예 그리지 않는다 -->
+<style id="pinLockStyle">html.pin-locked{overflow:hidden;background:#0b1018}html.pin-locked body>*:not(#pinGate){visibility:hidden!important}</style>
+<script>
+(function(){
+try{var v=JSON.parse(localStorage.getItem('pickleOffice.auth.v1')||'null');
+if(v&&v.ok===true)document.documentElement.classList.add('pin-open');
+else document.documentElement.classList.add('pin-locked');}catch(e){document.documentElement.classList.add('pin-locked');}
+})();
+</script>
 </head>
 <body class="is-dash">
+
+<script src="../gate.js?v=20261129b"></script>
 
 <div class="page-glow" aria-hidden="true"></div>
 
@@ -41,6 +52,8 @@
       <span id="modeText">연결 확인 중…</span>
     </button>
     <a class="btn btn-soft hdr-nav" href="../">🏠 합동 비서실</a>
+    <span class="ceo-chip">👑 대표 전용</span>
+    <button class="btn btn-soft pin-lock-btn" id="btnLock" type="button" data-pin-lock title="다시 잠그기" aria-label="다시 잠그기">🔒</button>
   </div>
 </header>
 
@@ -222,6 +235,6 @@
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
 <script src="../firebase-config.js"></script>
-<script src="dashboard.js?v=20261128h"></script>
+<script src="dashboard.js?v=20261129b"></script>
 </body>
 </html>

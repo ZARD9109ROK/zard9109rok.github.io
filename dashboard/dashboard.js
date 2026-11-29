@@ -668,8 +668,17 @@
 
   /* ------------------------------ 시작 ------------------------------ */
 
-  renderKpis();
-  setBadge();
-  bindEvents();
-  boot();
+  function start() {
+    renderKpis();
+    setBadge();
+    bindEvents();
+    boot();
+  }
+
+  /* 대표 전용 PIN 인증을 통과하기 전에는 대시보드 데이터를 불러오지 않는다 */
+  if (window.PickleGate && !window.PickleGate.authed()) {
+    window.PickleGate.onUnlock(start);
+  } else {
+    start();
+  }
 })();

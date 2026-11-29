@@ -7,7 +7,7 @@
      그대로 통과시킨다(pass-through).
    ===================================================================== */
 
-const CACHE = 'habdong-office-v3';
+const CACHE = 'habdong-office-v4';
 
 /* 첫 설치 때 미리 받아 둘 최소 파일 (오프라인 첫 화면용) */
 const CORE = [
@@ -16,6 +16,7 @@ const CORE = [
   './style.css',
   './app.js',
   './firebase-config.js',
+  './gate.js',
   './manifest.webmanifest',
   './dashboard/index.html',
   './dashboard/dashboard.css',

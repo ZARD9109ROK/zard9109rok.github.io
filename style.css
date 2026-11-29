@@ -577,6 +577,7 @@ body {
   flex: none;
 }
 .me-text { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }
+.me-name-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .me-text strong { font-family: var(--pixel); font-size: 13px; }
 .me-text small {
   color: var(--muted);
@@ -586,6 +587,39 @@ body {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* 대표 배지 — PIN 인증 후 대표님으로 입장하면 보인다 */
+.ceo-tag {
+  font-style: normal;
+  flex: none;
+  padding: 2px 6px 3px;
+  border-radius: 6px;
+  font-family: var(--pixel);
+  font-size: 9px;
+  letter-spacing: .01em;
+  color: #6b4d12;
+  background: linear-gradient(180deg, #f6e0ac, #eccb7e);
+  border: 1px solid rgba(150, 110, 30, .3);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6);
+}
+.ceo-tag[hidden] { display: none; }
+
+.ceo-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 9px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(233, 185, 106, .42);
+  background: rgba(64, 48, 18, .55);
+  color: #f2d9a6;
+  font-family: var(--pixel);
+  font-size: 10.5px;
+  letter-spacing: .01em;
+  white-space: nowrap;
+  backdrop-filter: blur(10px);
+}
+.pin-lock-btn { padding: 10px 12px; font-size: 13px; }
 
 .status-row {
   grid-area: status;
@@ -1196,6 +1230,8 @@ code {
   body:not(.is-dash) .mode-badge .mode-dot { width: 8px; height: 8px; }
   .hdr-nav { padding: 8px 10px; font-size: 11px; }
   .btn-soft { padding: 8px 11px; font-size: 11.5px; }
+  .ceo-chip { display: none; }
+  .pin-lock-btn { padding: 8px 10px; font-size: 12px; }
   .layout { padding: 0 12px 22px; gap: 12px; }
   .card { border-radius: 18px; }
   .stage { border-radius: 18px 18px 0 0; }
