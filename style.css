@@ -1382,6 +1382,7 @@ button.org-node:focus-visible { outline: 3px solid #6d9fd8; outline-offset: 2px;
   font-size: 10.5px;
   line-height: 1.4;
   color: var(--muted);
+  word-break: keep-all;
   overflow: hidden;
   display: -webkit-box;
   -webkit-line-clamp: 2;
