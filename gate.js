@@ -193,7 +193,7 @@
       '    <button class="pin-submit" id="pinSubmit" type="submit">입장</button>',
       '  </form>',
       '  <p class="pin-msg" id="pinMsg" role="status" aria-live="polite"></p>',
-      '  <p class="pin-foot">PIN을 잊으셨다면 피니에게 말씀해 주세요.</p>',
+      '  <p class="pin-foot">PIN을 잊으셨다면 파니 실장에게 말씀해 주세요.</p>',
       '</div>'
     ].join('\n');
     return wrap;

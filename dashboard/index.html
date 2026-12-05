@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>대시보드 · 합동 비서실</title>
-<meta name="description" content="합동 비서실 대시보드 — 접속 현황, 중고 매물 모니터, 할 일 체크리스트, 최근 작업과 오피스 실시간 피드를 한 화면에서 봅니다.">
+<meta name="description" content="합동 비서실 대시보드 — 비서실 조직, 접속 현황, 중고 매물 모니터, 할 일 체크리스트, 최근 작업과 오피스 실시간 피드를 한 화면에서 봅니다.">
 <meta name="theme-color" content="#101520">
 <meta name="application-name" content="합동 비서실">
 <meta name="mobile-web-app-capable" content="yes">
@@ -20,8 +20,8 @@
 <link rel="icon" type="image/png" sizes="192x192" href="../icon-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="../apple-touch-icon.png">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-<link rel="stylesheet" href="../style.css?v=20261129b">
-<link rel="stylesheet" href="dashboard.css?v=20261129b">
+<link rel="stylesheet" href="../style.css?v=20261205a">
+<link rel="stylesheet" href="dashboard.css?v=20261205a">
 <!-- 대표 전용 PIN 잠금: 인증 전에는 본문을 아예 그리지 않는다 -->
 <style id="pinLockStyle">html.pin-locked{overflow:hidden;background:#0b1018}html.pin-locked body>*:not(#pinGate){visibility:hidden!important}</style>
 <script>
@@ -103,6 +103,29 @@ else document.documentElement.classList.add('pin-locked');}catch(e){document.doc
 
   </section>
 
+  <!-- ─────────────── 비서실 조직 ─────────────── -->
+  <section class="card dash-card org-dash" aria-labelledby="orgDashTitle">
+    <div class="dash-head">
+      <div class="dash-head-text">
+        <h2 id="orgDashTitle">🏢 비서실 조직</h2>
+        <p class="dash-sub" id="orgDashSub">실장 파니가 지시를 나누고, 두 파트가 맡아 처리합니다</p>
+      </div>
+      <button class="btn btn-ghost dash-toggle" id="btnKeys" type="button">🔑 API 키</button>
+    </div>
+
+    <div class="org-chart" id="orgChart"></div>
+
+    <form class="dash-ask" id="askForm" autocomplete="off">
+      <div class="ask-targets" id="askTargets" role="group" aria-label="지시 대상 고르기"></div>
+      <div class="ask-row">
+        <label class="sr-only" for="askInput">지시 내용</label>
+        <input id="askInput" type="text" maxlength="400" placeholder="대상을 고르고 지시할 내용을 적어 주세요…">
+        <button class="btn btn-primary" id="askSend" type="submit">보내기</button>
+      </div>
+      <p class="ask-reply" id="askReply" role="status" hidden></p>
+    </form>
+  </section>
+
   <div class="dash-grid">
 
     <div class="dash-col">
@@ -182,6 +205,11 @@ else document.documentElement.classList.add('pin-locked');}catch(e){document.doc
         </div>
         <ul class="mile-list">
           <li class="mile">
+            <span class="mile-icon" aria-hidden="true">🏢</span>
+            <span class="mile-body"><strong>비서실 조직 개편</strong><small>실장 파니 아래 제미나이·그록 두 파트. 조직도에서 파트를 골라 바로 지시하고 답을 받아요</small></span>
+            <time class="mile-time" datetime="2026-12-05">12.05</time>
+          </li>
+          <li class="mile">
             <span class="mile-icon" aria-hidden="true">📊</span>
             <span class="mile-body"><strong>대시보드 오픈</strong><small>접속 현황·매물 모니터·할 일을 한 화면에. 오피스 헤더에서 바로 이동</small></span>
             <time class="mile-time" datetime="2026-11-28">11.28</time>
@@ -235,6 +263,7 @@ else document.documentElement.classList.add('pin-locked');}catch(e){document.doc
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
 <script src="../firebase-config.js"></script>
-<script src="dashboard.js?v=20261129b"></script>
+<script src="../assistants.js?v=20261205a"></script>
+<script src="dashboard.js?v=20261205a"></script>
 </body>
 </html>

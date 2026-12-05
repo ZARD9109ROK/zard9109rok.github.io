@@ -93,18 +93,23 @@
     tab: 'chat'
   };
 
+  /* ── 비서실 조직: 대표(동양용 청룡) → 총괄 실장 파니 → 두 파트(제미나이·그록) ──
+     파니의 id 는 'host' 로 둔다. 10분 주기 채팅 스케줄러가 이 id 로 답글을 올리기 때문이다. */
   const HOST = {
-    id: 'host', name: '피니', glyph: 'ㅍ', color: '#7ec45a',
-    room: 'work', status: '작업 중', message: '오늘 할 일 정리 중', host: true, ts: Date.now()
+    id: 'host', name: '파니', glyph: 'ㅍ', color: '#7ec45a',
+    room: 'work', status: '작업 중', message: '비서실 총괄', host: true, role: '실장', ts: Date.now()
   };
-  /* 이제 이 비서실에는 대표님 한 분만 들어온다 — 기본 프로필은 대표실의 대표님 */
+  /* 기본 프로필은 대표실의 대표님 */
   const CEO_PROFILE = { name: '종원 대표', glyph: 'ㄷ', color: '#e9b96a', room: 'ceo' };
-  const BOTS = [
-    { id: 'bot-rumi', name: '루미', glyph: 'ㄹ', color: '#b39ddb', room: 'meeting', status: '회의 중', message: '회의 자료 정리' },
-    { id: 'bot-sogeum', name: '소금', glyph: 'ㅅ', color: '#8fbfe8', room: 'work', status: '작업 중', message: '할 일 목록 정리' },
-    { id: 'bot-bori', name: '보리', glyph: 'ㅂ', color: '#f5c76a', room: 'lounge', status: '휴식 중', message: '커피 한 잔 ☕' },
-    { id: 'bot-haneul', name: '하늘', glyph: 'ㅎ', color: '#7fc9b3', room: 'ceo', status: '작업 중', message: '주간 보고 정리' }
+  /* 실장 아래 두 파트 — 화면에 늘 있는 자리다 */
+  const PARTS = [
+    { id: 'part-gemini', assist: 'gemini', name: '제미나이', glyph: 'ㅈ', color: '#8fbfe8', room: 'work', status: '작업 중', message: '문서·코드 파트', role: '파트 1' },
+    { id: 'part-grok', assist: 'grok', name: '그록', glyph: 'ㄱ', color: '#f0b95a', room: 'work', status: '작업 중', message: '정리·요약 파트', role: '파트 2' }
   ];
+  /* 로컬 시뮬레이션에서도 같은 두 파트가 움직인다 */
+  const BOTS = PARTS;
+  const STAFF_IDS = ['host', 'part-gemini', 'part-grok'];
+  function isStaff(id) { return STAFF_IDS.indexOf(id) >= 0; }
 
   /* ------------------------------ DOM ------------------------------ */
   const spotLayer = $('spots');
@@ -362,6 +367,9 @@
     if (id === state.meId) { openJoin(); return; }
     const a = state.actors.get(id);
     if (a) setBubble(a, m.message || (STATUS_ICON[m.status] + ' ' + m.status));
+    /* 실장·두 파트를 누르면 그 대상에게 지시하는 탭이 열린다 */
+    const target = assistTargetOf(id);
+    if (target) { openAssist(target); return; }
     toast(m.name + ' · ' + roomName(m.room) + ' · ' + m.status);
   }
 
@@ -594,7 +602,7 @@
       const name = el('span', 'member-name');
       name.appendChild(el('span', null, m.name));
       if (m.id === state.meId) name.appendChild(el('span', 'tag', '👑 대표'));
-      if (m.host) name.appendChild(el('span', 'tag', '호스트'));
+      if (m.role) name.appendChild(el('span', 'tag', m.role));
       main.appendChild(name);
       main.appendChild(el('span', 'member-sub', roomName(m.room) + (m.message ? ' · ' + m.message : '')));
       btn.appendChild(main);
@@ -614,11 +622,12 @@
       b.classList.toggle('is-active', on);
       b.setAttribute('aria-selected', on ? 'true' : 'false');
     });
-    ['chat', 'board', 'feed', 'members'].forEach(function (n) {
+    ['chat', 'assist', 'board', 'feed', 'members'].forEach(function (n) {
       $('panel-' + n).classList.toggle('is-active', n === name);
       $('panel-' + n).hidden = n !== name;
     });
     if (name === 'chat') renderChat(true);
+    if (name === 'assist') renderAssistPanel();
     if (name === 'board') renderBoard();
     if (name === 'feed') renderFeed();
     if (name === 'members') renderMembers();
@@ -770,31 +779,36 @@
   }
 
   /* ------------------------------ 시뮬레이션 (로컬 모드) ------------------------------ */
+  const PART_LINES = {
+    'part-gemini': [
+      '문서 정리 마쳤습니다. 작업실 책상에 올려 뒀어요.',
+      '코드 초안 검토 중입니다. 조금만 기다려 주세요.',
+      '자료 비교표는 거의 다 됐습니다.',
+      '긴 글 요약이 필요하면 지시 탭에서 불러 주세요.'
+    ],
+    'part-grok': [
+      '핵심 3줄로 정리해 뒀습니다.',
+      '음성 전사는 금방 끝나요.',
+      '짧게 요약해서 게시판에 올렸습니다.',
+      '빠르게 정리해서 올려 드릴게요.'
+    ]
+  };
   const BOT_LINES = [
-    '회의실 3시 예약해 뒀어요. 늦으시면 말씀 주세요!',
-    '작업실 모니터 하나 새로 들어왔어요 ✨',
-    '휴게실에 커피 새로 내렸어요 ☕',
-    '오늘 할 일 목록 정리해서 게시판에 올려 뒀어요.',
+    '작업실에 자료 정리해 뒀습니다.',
+    '필요한 일은 지시 탭에 남겨 주세요.',
     '잠깐 쉬고 올게요~',
-    '회의 자료 공유 폴더에 올렸습니다.',
-    '점심 뭐 먹을지 투표할까요?',
-    '새로 오신 분 계세요? 환영해요 🎉',
-    '작업실 콘센트 자리 비어 있어요.',
-    '휴게실 소파가 제일 좋아요. 한번 앉아 보세요.',
-    '오늘 오후에 정리 회의 한 번 하면 좋겠어요.',
-    '화이트보드에 아이디어 붙여 놨어요. 봐 주세요!'
+    '오늘 오후에 정리 회의 한번 하면 좋겠어요.'
   ];
   const BOT_BOARD = [
-    '회의실 예약은 채팅에 시간 남겨 주세요!',
+    '자료 요청은 지시 탭에 남겨 주세요!',
     '작업실 2번 책상에 멀티탭 추가했어요.',
-    '휴게실 커피 원두 다 떨어져서 주문했어요.',
     '이번 주 금요일 오후는 조용히 집중하는 시간으로 비워 둘게요.'
   ];
   const HOST_LINES = [
-    '오늘도 좋은 하루예요!',
-    '필요한 게 있으면 게시판에 남겨 주세요.',
-    '잠깐 쉬어 가도 괜찮아요 ☕',
-    '회의실은 지금 비어 있어요.'
+    '지시는 제미나이·그록 두 파트에 나눠 맡길게요.',
+    '필요한 일은 지시 탭에 남겨 주세요.',
+    '두 파트 모두 대기 중입니다.',
+    '잠깐 쉬어 가도 괜찮아요 ☕'
   ];
 
   function moveBotTo(bot, room) {
@@ -823,7 +837,8 @@
       }
     }
     if (roll < 0.78) {
-      pushChat(m, BOT_LINES[Math.floor(Math.random() * BOT_LINES.length)]);
+      const lines = PART_LINES[bot.id] || BOT_LINES;
+      pushChat(m, lines[Math.floor(Math.random() * lines.length)]);
       const a = state.actors.get(bot.id);
       if (a) setBubble(a, '채팅 확인해 주세요!');
       return;
@@ -959,13 +974,8 @@
     const myChat = state.chat.filter(function (m) { return m.userId === state.meId; });
     const myBoard = state.board.filter(function (m) { return m.userId === state.meId; });
 
-    // 시뮬레이션 픽클과 로컬 기록 정리
-    BOTS.forEach(function (b) {
-      state.members.delete(b.id);
-      const a = state.actors.get(b.id);
-      if (a && a.el) a.el.remove();
-      state.actors.delete(b.id);
-    });
+    // 로컬에 쌓인 대화·게시판 기록은 비운다.
+    // 실장(파니)과 두 파트는 조직 구성원이라 화면에서 지우지 않는다.
     state.chat = [];
     state.board = [];
     state.feed = [];
@@ -1032,7 +1042,7 @@
         });
       });
       state.members.forEach(function (m, id) {
-        if (id !== 'host' && !seen[id] && id !== state.meId) state.members.delete(id);
+        if (!isStaff(id) && !seen[id] && id !== state.meId) state.members.delete(id);
       });
       // 내 프로필이 서버에서 사라졌다면 다시 올린다 (5초에 한 번만)
       if (state.joined && state.meId && !seen[state.meId] && Date.now() - lastSelfHeal > 5000) {
@@ -1048,6 +1058,7 @@
       state.chat = Object.keys(val).map(function (k) { const o = val[k] || {}; o.id = k; return o; })
         .sort(function (a, b) { return (a.ts || 0) - (b.ts || 0); });
       renderChat(true);
+      mirrorChiefReply();
     });
 
     fb.onValue(fb.query(fb.ref(fb.db, 'office/board'), fb.limitToLast(50)), function (snap) {
@@ -1092,6 +1103,319 @@
     }
   }
 
+  /* ------------------------------ 지시 (실장·두 파트) ------------------------------
+     · 파니(실장): office/chat 으로 보내면 10분 주기 스케줄러가 답한다.
+     · 제미나이·그록 파트: 브라우저에 키가 있으면 그 자리에서 API 를 직접 부른다.
+       키가 없으면 같은 방식으로 실장에게 넘긴다. */
+  const ASSIST = window.PickleAssist || null;
+  const ART = ASSIST ? ASSIST.ORG : null;
+  const ASSIST_HINT = {
+    chief: '실장 파니에게 지시하면 두 파트에 나눠 맡기고 결과를 모아 답합니다.',
+    gemini: '문서·자료 분석, 긴 글 요약, 코드 작성은 제미나이 파트가 맡습니다.',
+    grok: '초고속 정리·요약, 음성 전사문 다듬기는 그록 파트가 맡습니다.'
+  };
+  const ASSIST_QUICK = {
+    chief: ['오늘 챙길 일만 짧게 정리해 줘', '이번 주 일정에서 놓친 게 있는지 봐 줘'],
+    gemini: ['긴 글 3줄로 요약해 줘', '이 코드에서 문제 될 부분만 짚어 줘'],
+    grok: ['방금 한 이야기 핵심 3줄로 정리해 줘', '이 문장 더 짧게 다듬어 줘']
+  };
+
+  let assistTarget = 'chief';
+  let assistBusy = false;
+  let assistMirrorSince = Date.now();
+
+  function assistTargetOf(memberId) {
+    if (memberId === 'host') return 'chief';
+    if (memberId === 'part-gemini') return 'gemini';
+    if (memberId === 'part-grok') return 'grok';
+    return null;
+  }
+
+  function assistNode(target) {
+    if (!ART) return null;
+    if (target === 'chief') return ART.chief;
+    return ART.parts.filter(function (p) { return p.id === target; })[0] || ART.chief;
+  }
+
+  function shortText(text) {
+    const s = String(text || '').replace(/\s+/g, ' ').trim();
+    return s.length > 26 ? s.slice(0, 26) + '…' : s;
+  }
+
+  function buildAssistTargets() {
+    const box = $('assistTargets');
+    if (!box || !ART) return;
+    box.textContent = '';
+    [ART.chief].concat(ART.parts).forEach(function (node) {
+      const b = el('button', 'assist-chip');
+      b.type = 'button';
+      b.dataset.target = node.id;
+      b.style.setProperty('--chip-c', node.color);
+      const i = el('i', null, node.glyph);
+      i.setAttribute('aria-hidden', 'true');
+      b.appendChild(i);
+      b.appendChild(el('span', null, node.name));
+      b.setAttribute('aria-pressed', 'false');
+      b.addEventListener('click', function () { selectAssist(node.id); });
+      box.appendChild(b);
+    });
+  }
+
+  function selectAssist(target) {
+    assistTarget = (target === 'gemini' || target === 'grok') ? target : 'chief';
+    renderAssistPanel();
+  }
+
+  function openAssist(target) {
+    if (target) assistTarget = target;
+    switchTab('assist');
+    renderAssistPanel();
+    const input = $('assistInput');
+    if (input && window.innerWidth > 760) input.focus();
+    const panel = document.querySelector('.panel');
+    if (panel && panel.getBoundingClientRect().top < -40) {
+      panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  }
+
+  function renderAssistPanel() {
+    document.querySelectorAll('.assist-chip').forEach(function (b) {
+      const on = b.dataset.target === assistTarget;
+      b.classList.toggle('is-active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    renderAssistStatus();
+    renderAssist();
+  }
+
+  function renderAssistStatus() {
+    const box = $('assistStatus');
+    if (!box || !ASSIST) return;
+    box.textContent = '';
+    const node = assistNode(assistTarget);
+    let text = '';
+    let showKey = false;
+    if (assistTarget === 'chief') {
+      text = '채팅으로 실장에게 전달 · 답은 10분 주기 확인 뒤 채팅에 올라옵니다.';
+      showKey = true;
+    } else if (ASSIST.hasKey(node.provider)) {
+      text = '브라우저에서 바로 호출 · ' + ASSIST.getModel(node.provider);
+      showKey = true;
+    } else {
+      text = node.name + ' 파트 키가 없어 실장에게 전달합니다.';
+      showKey = true;
+    }
+    box.appendChild(document.createTextNode(text));
+    if (showKey) {
+      box.appendChild(document.createTextNode(' '));
+      const link = el('button', 'key-link', '🔑 키 설정');
+      link.type = 'button';
+      link.addEventListener('click', function () { ASSIST.openSettings(); });
+      box.appendChild(link);
+    }
+  }
+
+  function assistMsgEl(msg, node) {
+    if (msg.role === 'note') {
+      const note = el('li', 'assist-msg is-note');
+      const body = el('div', 'a-body');
+      body.appendChild(el('div', 'a-text is-note', msg.text));
+      note.appendChild(body);
+      return note;
+    }
+    const mine = msg.role === 'user';
+    const li = el('li', 'assist-msg' + (mine ? ' is-mine' : ''));
+    if (!mine) {
+      const av = el('span', 'msg-avatar', node.glyph);
+      av.style.background = node.color;
+      av.setAttribute('aria-hidden', 'true');
+      li.appendChild(av);
+    }
+    const body = el('div', 'a-body');
+    const head = el('div', 'a-head');
+    head.appendChild(el('strong', null, mine ? '대표' : node.name + (msg.via === 'office' ? ' · 전달' : '')));
+    if (msg.ts) head.appendChild(el('span', null, timeAgo(msg.ts)));
+    body.appendChild(head);
+    body.appendChild(el('div', 'a-text' + (msg.tone ? ' is-' + msg.tone : ''), msg.text));
+    li.appendChild(body);
+    return li;
+  }
+
+  function renderAssist() {
+    const list = $('assistList');
+    if (!list || !ASSIST) return;
+    list.textContent = '';
+    const node = assistNode(assistTarget);
+    const thread = ASSIST.getThread(assistTarget);
+
+    if (!thread.length) {
+      const empty = el('li', 'assist-empty');
+      empty.appendChild(el('p', null, ASSIST_HINT[assistTarget] || ''));
+      const quick = el('div', 'assist-quick');
+      (ASSIST_QUICK[assistTarget] || []).forEach(function (q) {
+        const b = el('button', null, q);
+        b.type = 'button';
+        b.addEventListener('click', function () {
+          const input = $('assistInput');
+          input.value = q;
+          input.dispatchEvent(new Event('input'));
+          input.focus();
+        });
+        quick.appendChild(b);
+      });
+      empty.appendChild(quick);
+      list.appendChild(empty);
+    }
+
+    thread.forEach(function (msg) { list.appendChild(assistMsgEl(msg, node)); });
+    list.scrollTop = list.scrollHeight;
+  }
+
+  function onAssistSubmit(e) {
+    if (e && e.preventDefault) e.preventDefault();
+    if (!ASSIST) return;
+    const input = $('assistInput');
+    const text = input.value.trim();
+    if (!text) return;
+    if (assistBusy) { toast('답을 기다리는 중이에요'); return; }
+    input.value = '';
+    input.style.height = '';
+    const node = assistNode(assistTarget);
+    ASSIST.appendThread(assistTarget, { role: 'user', text: text, ts: Date.now() });
+    renderAssist();
+
+    if (assistTarget === 'chief' || !ASSIST.hasKey(node.provider)) {
+      sendViaOffice(assistTarget, text);
+      return;
+    }
+    askPart(node, text);
+  }
+
+  function askPart(node, text) {
+    const list = $('assistList');
+    const button = $('assistForm') ? $('assistForm').querySelector('button[type="submit"]') : null;
+    assistBusy = true;
+    if (button) button.disabled = true;
+
+    const wait = el('li', 'assist-msg');
+    const av = el('span', 'msg-avatar', node.glyph);
+    av.style.background = node.color;
+    av.setAttribute('aria-hidden', 'true');
+    wait.appendChild(av);
+    const body = el('div', 'a-body');
+    const head = el('div', 'a-head');
+    head.appendChild(el('strong', null, node.name));
+    body.appendChild(head);
+    body.appendChild(el('div', 'a-text', node.name + ' 파트가 확인하는 중…'));
+    wait.appendChild(body);
+    if (list) { list.appendChild(wait); list.scrollTop = list.scrollHeight; }
+
+    ASSIST.ask(node.provider, text).then(function (res) {
+      ASSIST.appendThread(node.id, { role: 'assistant', text: res.text, ts: Date.now(), model: res.model });
+      speakOnStage(node.id, res.text);
+    }, function (err) {
+      ASSIST.appendThread(node.id, {
+        role: 'assistant',
+        tone: 'error',
+        text: err.message + (err.detail ? '\n(' + err.detail + ')' : ''),
+        ts: Date.now()
+      });
+    }).then(function () {
+      assistBusy = false;
+      if (button) button.disabled = false;
+      renderAssist();
+      renderAssistStatus();
+    });
+  }
+
+  function sendViaOffice(target, text) {
+    if (state.mode !== 'live' || !fb) {
+      ASSIST.appendThread(target, {
+        role: 'note',
+        text: '지금은 실시간 연결 전이라 실장에게 전달하지 못했어요. 연결되면 다시 보내 주세요. (또는 🔑 API 키를 넣으면 파트에 바로 물어볼 수 있어요.)',
+        ts: Date.now()
+      });
+      renderAssist();
+      return;
+    }
+    const me = state.meId ? state.members.get(state.meId) : null;
+    if (!me) { openJoin(); return; }
+    const payload = {
+      name: me.name, glyph: me.glyph, color: me.color, userId: me.id,
+      to: target, text: ASSIST.prefixFor(target) + text, ts: Date.now()
+    };
+    fb.push(fb.ref(fb.db, 'office/chat'), payload).catch(function () {
+      toast('전달하지 못했어요. 연결을 확인해 주세요.');
+    });
+    const actor = state.actors.get(state.meId);
+    if (actor) setBubble(actor, shortText(text));
+    ASSIST.appendThread(target, {
+      role: 'note',
+      text: '실장에게 전달했어요. 답은 채팅 탭에 올라옵니다(10분 주기 확인).',
+      ts: Date.now()
+    });
+    renderAssist();
+  }
+
+  /* 실장이 채팅에 남긴 새 답을 지시 탭에도 옮겨 적는다 */
+  function mirrorChiefReply() {
+    if (!ASSIST) return;
+    const fromHost = state.chat.filter(function (m) {
+      return m.userId === 'host' && (m.ts || 0) > assistMirrorSince;
+    });
+    if (!fromHost.length) return;
+    let added = false;
+    fromHost.forEach(function (m) {
+      if (ASSIST.hasThreadMessage('chief', m.id)) return;
+      ASSIST.appendThread('chief', {
+        id: m.id, role: 'assistant', via: 'office', text: m.text || '', ts: m.ts || Date.now()
+      });
+      added = true;
+    });
+    const last = fromHost[fromHost.length - 1];
+    const actor = state.actors.get('host');
+    if (actor && last.text) setBubble(actor, shortText(last.text));
+    if (added && state.tab === 'assist' && assistTarget === 'chief') renderAssist();
+  }
+
+  /* 파트가 답하면 무대 위 그 캐릭터에 말풍선을 띄운다 */
+  function speakOnStage(target, text) {
+    const id = target === 'gemini' ? 'part-gemini' : target === 'grok' ? 'part-grok' : 'host';
+    const actor = state.actors.get(id);
+    if (actor && text) setBubble(actor, shortText(text), 6000);
+  }
+
+  function initAssist() {
+    if (!ASSIST) return;
+    const orgBox = $('orgChart');
+    if (orgBox) ASSIST.renderOrg(orgBox, function (id) { openAssist(id); });
+    buildAssistTargets();
+    renderAssistPanel();
+
+    const form = $('assistForm');
+    if (form) form.addEventListener('submit', onAssistSubmit);
+    const input = $('assistInput');
+    if (input) {
+      input.addEventListener('input', function () {
+        input.style.height = 'auto';
+        input.style.height = Math.min(104, input.scrollHeight) + 'px';
+      });
+      input.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          onAssistSubmit();
+        }
+      });
+    }
+    const keysBtn = $('btnKeys');
+    if (keysBtn) keysBtn.addEventListener('click', function () { ASSIST.openSettings(); });
+
+    window.addEventListener('pickleassist:change', function () {
+      if (orgBox) ASSIST.renderOrg(orgBox, function (id) { openAssist(id); });
+      renderAssistStatus();
+    });
+  }
+
   /* ------------------------------ 초기 데이터 ------------------------------ */
   function seedLocal() {
     const now = Date.now();
@@ -1103,10 +1427,10 @@
     state.chat = store.get(K.chat, null);
     if (!state.chat) {
       state.chat = [
-        { id: 'seed1', name: '피니', glyph: 'ㅍ', color: '#7ec45a', userId: 'host', text: '어서 와요! 여기가 우리 합동 비서실이에요 🌿', ts: now - 1000 * 60 * 26 },
-        { id: 'seed2', name: '루미', glyph: 'ㄹ', color: '#b39ddb', userId: 'bot-rumi', text: '회의실 3시 예약해 뒀어요. 늦으시면 말씀 주세요!', ts: now - 1000 * 60 * 18 },
-        { id: 'seed3', name: '소금', glyph: 'ㅅ', color: '#8fbfe8', userId: 'bot-sogeum', text: '작업실 모니터 하나 새로 들어왔어요 ✨', ts: now - 1000 * 60 * 9 },
-        { id: 'seed4', name: '보리', glyph: 'ㅂ', color: '#f5c76a', userId: 'bot-bori', text: '휴게실에 커피 내렸어요 ☕', ts: now - 1000 * 60 * 3 }
+        { id: 'seed1', name: '파니', glyph: 'ㅍ', color: '#7ec45a', userId: 'host', text: '어서 오세요, 대표님. 실장 파니입니다. 오늘부터 제미나이·그록 두 파트와 함께 일합니다 🌿', ts: now - 1000 * 60 * 26 },
+        { id: 'seed2', name: '제미나이', glyph: 'ㅈ', color: '#8fbfe8', userId: 'part-gemini', text: '문서 분석·자료 비교·코드는 제미나이 파트가 맡습니다.', ts: now - 1000 * 60 * 18 },
+        { id: 'seed3', name: '그록', glyph: 'ㄱ', color: '#f0b95a', userId: 'part-grok', text: '요약·정리와 음성 전사는 그록 파트가 맡습니다. 빠르게 올릴게요.', ts: now - 1000 * 60 * 9 },
+        { id: 'seed4', name: '파니', glyph: 'ㅍ', color: '#7ec45a', userId: 'host', text: '위쪽 조직도에서 파트를 고르거나, ‘지시’ 탭에서 바로 말씀하세요.', ts: now - 1000 * 60 * 3 }
       ];
       store.set(K.chat, state.chat);
     }
@@ -1114,9 +1438,9 @@
     state.board = store.get(K.board, null);
     if (!state.board) {
       state.board = [
-        { id: 'b1', name: '피니', glyph: 'ㅍ', color: '#7ec45a', text: '합동 비서실 오픈! 편하게 들러서 인사 남겨 주세요 :)', ts: now - 1000 * 60 * 40 },
-        { id: 'b2', name: '루미', glyph: 'ㄹ', color: '#b39ddb', text: '회의실 예약은 채팅에 시간 남겨 주세요!', ts: now - 1000 * 60 * 25 },
-        { id: 'b3', name: '소금', glyph: 'ㅅ', color: '#8fbfe8', text: '작업실 2번 책상에 멀티탭 추가했어요.', ts: now - 1000 * 60 * 12 }
+        { id: 'b1', name: '파니', glyph: 'ㅍ', color: '#7ec45a', text: '합동 비서실 조직 개편 — 실장 파니, 산하에 제미나이·그록 두 파트.', ts: now - 1000 * 60 * 40 },
+        { id: 'b2', name: '제미나이', glyph: 'ㅈ', color: '#8fbfe8', text: '자료·코드 관련 지시는 저에게 주시면 정리해 올립니다.', ts: now - 1000 * 60 * 25 },
+        { id: 'b3', name: '그록', glyph: 'ㄱ', color: '#f0b95a', text: '짧은 요약이 필요하면 언제든 불러 주세요.', ts: now - 1000 * 60 * 12 }
       ];
       store.set(K.board, state.board);
     }
@@ -1124,9 +1448,9 @@
     state.feed = store.get(K.feed, null);
     if (!state.feed) {
       state.feed = [
-        { id: 'f1', text: '피니님이 작업실에 있어요', icon: '💻', ts: now - 1000 * 60 * 40 },
-        { id: 'f2', text: '루미님이 회의실로 이동했어요', icon: '🚶', ts: now - 1000 * 60 * 20 },
-        { id: 'f3', text: '보리님이 휴게실에서 쉬는 중이에요', icon: '☕', ts: now - 1000 * 60 * 6 }
+        { id: 'f1', text: '파니 실장이 작업실에서 근무 중이에요', icon: '🌿', ts: now - 1000 * 60 * 40 },
+        { id: 'f2', text: '제미나이·그록 두 파트가 작업실에 자리했어요', icon: '🏢', ts: now - 1000 * 60 * 20 },
+        { id: 'f3', text: '지시 탭에서 파트를 골라 바로 말할 수 있어요', icon: '💬', ts: now - 1000 * 60 * 6 }
       ];
       store.set(K.feed, state.feed);
     }
@@ -1295,6 +1619,7 @@
     buildSpots();
     buildJoinerUI();
     bindEvents();
+    initAssist();
 
     // 화면은 바로 띄우고(로컬 시뮬레이션), 실시간 연결은 뒤에서 확인해 전환한다
     seedLocal();

@@ -141,6 +141,138 @@
     }
   }
 
+  /* ------------------------------ 비서실 조직·지시 ------------------------------ */
+
+  var ASSIST = window.PickleAssist || null;
+  var askTarget = 'chief';
+  var askBusy = false;
+  var chiefPendingSince = 0;
+
+  function askNode(id) {
+    if (!ASSIST) return null;
+    if (id === 'chief') return ASSIST.ORG.chief;
+    return ASSIST.ORG.parts.filter(function (p) { return p.id === id; })[0] || ASSIST.ORG.chief;
+  }
+
+  function reply(status, text, isBad) {
+    var box = $('askReply');
+    if (!box) return;
+    box.hidden = false;
+    box.className = 'ask-reply' + (isBad ? ' is-bad' : status === 'ok' ? ' is-ok' : '');
+    box.textContent = text;
+  }
+
+  function renderAskStatus() {
+    var node = askNode(askTarget);
+    var sub = $('orgDashSub');
+    if (!sub) return;
+    if (askTarget === 'chief') {
+      sub.textContent = '실장에게 보내면 채팅으로 전달되고, 10분 주기로 답이 올라옵니다';
+    } else if (ASSIST.hasKey(node.provider)) {
+      sub.textContent = node.name + ' 파트에 브라우저에서 바로 물어봅니다 · ' + ASSIST.getModel(node.provider);
+    } else {
+      sub.textContent = node.name + ' 파트 키가 없어 실장에게 전달합니다 (🔑 API 키로 바로 호출)';
+    }
+  }
+
+  function selectAsk(id) {
+    askTarget = (id === 'gemini' || id === 'grok') ? id : 'chief';
+    Array.prototype.forEach.call(document.querySelectorAll('.ask-targets .assist-chip'), function (b) {
+      var on = b.dataset.target === askTarget;
+      b.classList.toggle('is-active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    renderAskStatus();
+  }
+
+  function buildOrg() {
+    if (!ASSIST) return;
+    var box = $('orgChart');
+    if (box) ASSIST.renderOrg(box, function (id) { selectAsk(id); $('askInput').focus(); });
+
+    var targets = $('askTargets');
+    if (targets) {
+      targets.textContent = '';
+      [ASSIST.ORG.chief].concat(ASSIST.ORG.parts).forEach(function (node) {
+        var b = el('button', 'assist-chip');
+        b.type = 'button';
+        b.dataset.target = node.id;
+        b.style.setProperty('--chip-c', node.color);
+        var i = el('i', null, node.glyph);
+        i.setAttribute('aria-hidden', 'true');
+        b.appendChild(i);
+        b.appendChild(el('span', null, node.name));
+        b.addEventListener('click', function () { selectAsk(node.id); });
+        targets.appendChild(b);
+      });
+    }
+    selectAsk(askTarget);
+  }
+
+  function sendAskToOffice(target, text) {
+    if (!fb || !connected) {
+      reply('bad', '실시간 연결 전이라 전달하지 못했어요. 잠시 뒤 다시 시도해 주세요.', true);
+      return;
+    }
+    var payload = {
+      name: '종원 대표', glyph: 'ㄷ', color: '#e9b96a',
+      userId: 'dashboard-ceo', to: target,
+      text: ASSIST.prefixFor(target) + text, ts: Date.now()
+    };
+    fb.push(fb.ref(db, 'office/chat'), payload).then(function () {
+      chiefPendingSince = payload.ts;
+      reply('', '실장에게 전달했어요. 답이 오면 여기와 오피스 채팅에 올라옵니다(10분 주기 확인).');
+    }, function (err) {
+      console.warn('[대시보드] 지시 전달 실패:', err);
+      reply('bad', '전달하지 못했어요. 연결을 확인해 주세요.', true);
+    });
+  }
+
+  function submitAsk(ev) {
+    ev.preventDefault();
+    if (!ASSIST) return;
+    var input = $('askInput');
+    var text = input.value.trim();
+    if (!text) { input.focus(); return; }
+    if (askBusy) return;
+    var node = askNode(askTarget);
+
+    if (askTarget === 'chief' || !ASSIST.hasKey(node.provider)) {
+      input.value = '';
+      sendAskToOffice(askTarget, text);
+      return;
+    }
+
+    askBusy = true;
+    $('askSend').disabled = true;
+    reply('', node.name + ' 파트가 확인하는 중…');
+    input.value = '';
+    ASSIST.ask(node.provider, text).then(function (res) {
+      reply('ok', res.text);
+    }, function (err) {
+      reply('bad', err.message + (err.detail ? ' (' + err.detail + ')' : ''), true);
+    }).then(function () {
+      askBusy = false;
+      $('askSend').disabled = false;
+    });
+  }
+
+  /* 실장이 채팅에 올린 새 답을 대시보드에도 보여 준다 */
+  function showChiefReply(chatVal) {
+    if (!chiefPendingSince) return;
+    var latest = null;
+    Object.keys(chatVal || {}).forEach(function (k) {
+      var m = chatVal[k];
+      if (!m || typeof m !== 'object') return;
+      if (m.userId !== 'host') return;
+      if (!(m.ts > chiefPendingSince)) return;
+      if (!latest || m.ts > latest.ts) latest = m;
+    });
+    if (!latest) return;
+    chiefPendingSince = 0;
+    reply('ok', '파니 실장 · ' + latest.text);
+  }
+
   /* ------------------------------ KPI 계산 ------------------------------ */
 
   function todoStats() {
@@ -449,9 +581,11 @@
 
     /* 채팅·게시판 글 수 */
     fb.onValue(fb.query(fb.ref(db, 'office/chat'), fb.limitToLast(200)), function (snap) {
-      state.chat = Object.keys(snap.val() || {}).length;
+      var chatVal = snap.val() || {};
+      state.chat = Object.keys(chatVal).length;
       loaded.posts = true;
       renderKpis();
+      showChiefReply(chatVal);
     });
     fb.onValue(fb.query(fb.ref(db, 'office/board'), fb.limitToLast(200)), function (snap) {
       state.board = Object.keys(snap.val() || {}).length;
@@ -664,6 +798,18 @@
         ? 'Firebase Realtime Database에 실시간으로 연결되어 있어요.'
         : '아직 연결되지 않았어요. 잠시 기다리거나 새로고침해 주세요.');
     });
+
+    /* 비서실 조직 — 지시·키 설정 */
+    if ($('askForm')) $('askForm').addEventListener('submit', submitAsk);
+    if ($('btnKeys')) $('btnKeys').addEventListener('click', function () {
+      if (ASSIST) ASSIST.openSettings();
+    });
+    window.addEventListener('pickleassist:change', function () {
+      if (!ASSIST) return;
+      var box = $('orgChart');
+      if (box) ASSIST.renderOrg(box, function (id) { selectAsk(id); $('askInput').focus(); });
+      renderAskStatus();
+    });
   }
 
   /* ------------------------------ 시작 ------------------------------ */
@@ -671,6 +817,7 @@
   function start() {
     renderKpis();
     setBadge();
+    buildOrg();
     bindEvents();
     boot();
   }

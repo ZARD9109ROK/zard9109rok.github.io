@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>합동 비서실 · 3D 오피스</title>
-<meta name="description" content="피니가 지키는 3D 미니어처 오피스. 회의실·작업실·대표실·휴게실을 오가며 함께 쓰는 작은 비서실입니다.">
+<meta name="description" content="실장 파니와 두 파트(제미나이·그록)가 일하는 3D 미니어처 오피스. 회의실·작업실·대표실·휴게실을 오가며 함께 쓰는 작은 비서실입니다.">
 <meta name="theme-color" content="#101520">
 <meta name="application-name" content="합동 비서실">
 <meta name="mobile-web-app-capable" content="yes">
@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="color-scheme" content="dark">
 <meta property="og:title" content="합동 비서실 · 3D 오피스">
-<meta property="og:description" content="회의실·작업실·대표실·휴게실이 있는 3D 미니어처 오피스에서 픽클들과 함께.">
+<meta property="og:description" content="실장 파니 아래 제미나이·그록 두 파트가 있는 3D 미니어처 오피스.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="office-bg.png?v=20261129a">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4' fill='%237ec45a'/%3E%3Ctext x='8' y='12' font-size='10' font-family='monospace' text-anchor='middle' fill='%231f2b17'%3E%E3%85%8D%3C/text%3E%3C/svg%3E">
@@ -23,7 +23,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preload" as="image" href="office-bg.webp?v=20261129a" type="image/webp">
-<link rel="stylesheet" href="style.css?v=20261129b">
+<link rel="stylesheet" href="style.css?v=20261205a">
 <!-- 대표 전용 PIN 잠금: 인증 전에는 본문을 아예 그리지 않는다 -->
 <style id="pinLockStyle">html.pin-locked{overflow:hidden;background:#0b1018}html.pin-locked body>*:not(#pinGate){visibility:hidden!important}</style>
 <script>
@@ -59,6 +59,19 @@ else document.documentElement.classList.add('pin-locked');}catch(e){document.doc
   </div>
 </header>
 
+<section class="org-wrap" aria-labelledby="orgTitle">
+  <div class="card org-card">
+    <div class="org-head">
+      <div class="org-head-text">
+        <h2 id="orgTitle">비서실 조직</h2>
+        <p>실장 파니가 지시를 나누고, 아래 두 파트가 맡아 처리합니다</p>
+      </div>
+      <button class="btn btn-ghost org-key-btn" id="btnKeys" type="button">🔑 API 키 설정</button>
+    </div>
+    <div class="org-chart" id="orgChart"></div>
+  </div>
+</section>
+
 <main class="layout">
 
   <!-- ─────────────── 3D 오피스 ─────────────── -->
@@ -84,7 +97,7 @@ else document.documentElement.classList.add('pin-locked');}catch(e){document.doc
         <span class="me-badge" id="meBadge" aria-hidden="true">ㅍ</span>
         <span class="me-text">
           <span class="me-name-row">
-            <strong id="meName">피니</strong>
+            <strong id="meName">종원 대표</strong>
             <em class="ceo-tag" id="ceoTag" hidden>👑 대표</em>
           </span>
           <small id="meRoom">작업실</small>
@@ -110,6 +123,7 @@ else document.documentElement.classList.add('pin-locked');}catch(e){document.doc
   <aside class="card panel" aria-label="소통 패널">
     <nav class="tabs" role="tablist" aria-label="패널 탭">
       <button class="tab is-active" data-tab="chat" role="tab" aria-selected="true" type="button">채팅</button>
+      <button class="tab" data-tab="assist" role="tab" aria-selected="false" type="button">지시</button>
       <button class="tab" data-tab="board" role="tab" aria-selected="false" type="button">게시판</button>
       <button class="tab" data-tab="feed" role="tab" aria-selected="false" type="button">활동</button>
       <button class="tab" data-tab="members" role="tab" aria-selected="false" type="button">픽클들</button>
@@ -122,6 +136,20 @@ else document.documentElement.classList.add('pin-locked');}catch(e){document.doc
         <label class="sr-only" for="chatInput">메시지</label>
         <input id="chatInput" type="text" maxlength="200" placeholder="함께 이야기해요…">
         <button class="btn btn-primary" type="submit" aria-label="메시지 보내기">↑</button>
+      </form>
+    </section>
+
+    <!-- 지시 (실장·두 파트에게 바로) -->
+    <section class="tab-panel" id="panel-assist" role="tabpanel" aria-label="지시" hidden>
+      <div class="assist-head">
+        <div class="assist-targets" id="assistTargets" role="group" aria-label="지시 대상 고르기"></div>
+        <p class="assist-status" id="assistStatus"></p>
+      </div>
+      <ul class="assist-list" id="assistList"></ul>
+      <form class="composer assist-composer" id="assistForm" autocomplete="off">
+        <label class="sr-only" for="assistInput">지시 내용</label>
+        <textarea id="assistInput" rows="1" maxlength="600" placeholder="지시할 내용을 적어 주세요…"></textarea>
+        <button class="btn btn-primary" type="submit" aria-label="지시 보내기">↑</button>
       </form>
     </section>
 
@@ -170,13 +198,13 @@ else document.documentElement.classList.add('pin-locked');}catch(e){document.doc
     <div class="join-body">
       <div class="join-preview">
         <span class="preview-avatar" id="previewAvatar" aria-hidden="true">ㅍ</span>
-        <p id="previewName">피니</p>
+        <p id="previewName">종원 대표</p>
       </div>
 
       <div class="join-fields">
         <label class="field">
           <span>이름</span>
-          <input id="nameInput" type="text" maxlength="10" placeholder="예: 피니" autocomplete="off">
+          <input id="nameInput" type="text" maxlength="10" placeholder="예: 종원 대표" autocomplete="off">
         </label>
 
         <div class="field">
@@ -240,6 +268,7 @@ else document.documentElement.classList.add('pin-locked');}catch(e){document.doc
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
 <script src="firebase-config.js"></script>
-<script src="app.js?v=20261129b"></script>
+<script src="assistants.js?v=20261205a"></script>
+<script src="app.js?v=20261205a"></script>
 </body>
 </html>
