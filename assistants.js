@@ -268,7 +268,13 @@
       return res;
     }, function (err) {
       if (timer) clearTimeout(timer);
-      throw networkError(err);
+      // 응답 없이 끊긴 경우(TypeError)와 시간 초과만 안내 문구로 바꾸고,
+      // 서버가 준 오류(HTTP 상태·차단 사유)는 그대로 전합니다.
+      if (err && err.name === 'AbortError') {
+        throw new Error('응답이 너무 늦어요. 잡시 뒤에 다시 시도해 주세요.');
+      }
+      if (err && err.name === 'TypeError') throw networkError(err);
+      throw err;
     });
   }
 
@@ -432,14 +438,19 @@
     hint.appendChild(el('span', null, ' · 키는 이 브라우저에만 저장되고 GitHub·Firebase로는 전송되지 않아요.'));
     block.appendChild(hint);
 
-    function refresh() {
+    function syncFields() {
       keyInput.value = '';
       var current = getKey(provider);
       keyInput.placeholder = current ? ('저장됨 ' + maskKey(current) + ' · 바꾸려면 새 키를 넣으세요') : p.keyHint;
       modelInput.value = getModel(provider);
+      clear.disabled = !current;
+      return current;
+    }
+
+    function refresh() {
+      var current = syncFields();
       status.className = 'key-status';
       status.textContent = current ? '키가 저장돼 있어요.' : '키가 없어 지금은 실장(파니)이 처리합니다.';
-      clear.disabled = !current;
     }
 
     save.addEventListener('click', function () {
@@ -490,6 +501,7 @@
         status.textContent = err.message + (err.detail ? ' (' + err.detail + ')' : '');
       }).then(function () {
         testBtn.disabled = false;
+        if (!keyInput.value.trim()) syncFields();
         try { window.dispatchEvent(new CustomEvent('pickleassist:change')); } catch (e) { /* 무시 */ }
       });
     });
