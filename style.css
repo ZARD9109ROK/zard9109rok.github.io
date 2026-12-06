@@ -1766,175 +1766,30 @@ button.org-node:hover .org-go { background: rgba(126, 196, 90, .3); }
 .img-viewer-close:hover { background: rgba(40, 46, 58, .9); }
 
 /* ═════════════════════════════════════════════════════════════════════
-   폴드 전면창(갤럭시 Z 폴드7 커버 21:9, 360~412px 폭) 등 좁은 세로 화면
-   — 한 화면 높이(100dvh)에 앱 셸을 맞추고, 채팅 목록이 화면 끝까지 채운다.
-   PC 레이아웃(위쪽 규칙)은 넓은 화면에서 그대로 쓰인다.
+   좁은 세로 화면(갤럭시 Z 폴드7 전면창 360~412px 폭 등)
+   — 위쪽(헤더 · 비서실 조직도 · 3D 오피스 무대 · 내 상태/한마디 줄)은
+     원래 크기와 모양 그대로 두고, 아래쪽 채팅·지시 패널 높이만 길게 늘려
+     한 화면 안에 넉넉히 들어오게 한다. 안쪽 목록이 스크롤된다.
+   PC 레이아웃과 넓은 화면 규칙은 넓은 화면에서 그대로 쓰인다.
    ═════════════════════════════════════════════════════════════════════ */
 @media (max-width: 600px) and (orientation: portrait) {
-  html { height: 100%; }
-
-  body {
-    height: 100vh;
-    height: 100dvh;
+  .panel {
+    height: clamp(540px, 78vh, 760px);
+    height: clamp(540px, 78dvh, 760px);
+    min-height: clamp(540px, 78vh, 760px);
+    min-height: clamp(540px, 78dvh, 760px);
+    border-radius: 18px;
+  }
+  /* 탭 줄과 입력창은 제자리, 가운데 목록(.chat-list)이 남는 높이를 다 쓰고 스크롤 */
+  .tabs { flex: none; }
+  .tab-panel { min-height: 0; }
+  .chat-list {
+    flex: 1 1 auto;
     min-height: 0;
-    overflow: hidden;
-  }
-
-  /* ── 헤더: 한 줄, 아이콘 위주로 낮게 ── */
-  body:not(.is-dash) .app-header {
-    flex: none;
-    flex-wrap: nowrap;
-    padding: 8px 12px 6px;
-    gap: 8px;
-  }
-  body:not(.is-dash) .header-actions { width: auto; flex: none; gap: 6px; }
-  .brand { gap: 8px; min-width: 0; }
-  .brand-mark {
-    width: 34px; height: 34px;
-    font-size: 16px;
-    border-radius: 11px 11px 11px 4px;
-    box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, .55), 0 6px 14px rgba(80, 160, 70, .28);
-  }
-  .brand-text strong { font-size: 15px; white-space: nowrap; }
-  body:not(.is-dash) .mode-badge { padding: 7px; gap: 0; }
-  body:not(.is-dash) .mode-badge #modeText {
-    position: absolute;
-    width: 1px; height: 1px;
-    margin: -1px; padding: 0;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-    border: 0;
-  }
-  body:not(.is-dash) .mode-badge .mode-dot { width: 8px; height: 8px; }
-  body:not(.is-dash) .btn-soft { padding: 7px 9px; font-size: 11px; }
-  /* 대시보드 버튼은 좁은 전면창에서 📊 아이콘만 (화면 낭독기는 aria-label 그대로 읽음) */
-  body:not(.is-dash) .hdr-nav { padding: 7px 9px; font-size: 0; line-height: 1; }
-  body:not(.is-dash) .hdr-nav::before { content: '📊'; font-size: 15px; }
-  .pin-lock-btn { padding: 7px 9px; font-size: 12px; }
-  .ceo-chip { display: none; }
-
-  /* ── 조직도: 한 줄 칩 스트립으로 접기 ── */
-  .org-wrap { flex: none; padding: 0 10px 6px; }
-  .org-card { padding: 7px 9px 8px; border-radius: 14px; }
-  .org-head { margin-bottom: 6px; align-items: center; }
-  .org-head h2 { font-size: 11px; }
-  .org-head p { display: none; }
-  .org-key-btn { padding: 4px 8px; font-size: 10px; border-radius: 8px; }
-  .org-lane {
-    flex-direction: row;
-    align-items: center;
-    gap: 4px;
-    overflow-x: auto;
-    overflow-y: hidden;
-    scrollbar-width: none;
+    overflow-y: auto;
+    overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
   }
-  .org-lane::-webkit-scrollbar { display: none; }
-  .org-arrow { transform: none; font-size: 9px; opacity: .7; }
-  .org-parts { flex-direction: row; gap: 4px; flex: none; }
-  .org-node { padding: 4px 7px; gap: 5px; border-radius: 9px; }
-  .org-node--ceo, .org-node--chief { width: auto; flex: none; }
-  .org-av { width: 21px; height: 21px; font-size: 10px; border-width: 1.5px; }
-  .org-body { flex-direction: row; align-items: center; gap: 4px; }
-  .org-name strong { font-size: 10.5px; }
-  .org-name em, .org-duty, .org-meta, .org-go { display: none; }
-
-  /* ── 본문: 남는 높이를 채팅이 차지한다 ── */
-  .layout {
-    flex: 1;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 8px;
-    padding: 0 10px 8px;
-  }
-
-  .office-card { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
-  .stage {
-    flex: none;
-    height: clamp(92px, 15vh, 148px);
-    height: clamp(92px, 15dvh, 148px);
-    border-radius: 14px 14px 0 0;
-  }
-  .scene { height: 100%; aspect-ratio: auto; }
-  .stage-hint { display: none; }
-  /* 좁은 띠 안에서 마커가 화면을 덮지 않게 조금 줄인다 */
-  .spot { width: 34px; height: 34px; }
-  .spot-core { width: 10px; height: 10px; }
-  .spot-wave { width: 10px; height: 10px; }
-  .spot-label { font-size: 8.5px; padding: 1px 6px 2px; }
-  .actor-avatar { width: 26px; height: 26px; font-size: 11px; border-width: 2px; }
-  .actor-name { font-size: 8px; padding: 1px 5px 2px; max-width: 76px; }
-  .actor-name .nm { max-width: 60px; }
-  .actor-bubble { max-width: 138px; font-size: 10px; padding: 6px 8px; }
-
-  /* 내 상태 바: 두 줄 컴팩트 */
-  .mybar {
-    flex: none;
-    padding: 6px 9px 7px;
-    gap: 5px 8px;
-  }
-  .me-card { gap: 6px; }
-  .me-badge { width: 26px; height: 26px; font-size: 12px; border-width: 1.5px; }
-  .me-text strong { font-size: 11.5px; }
-  .me-text small { font-size: 10px; max-width: 92px; }
-  .ceo-tag { display: none; }
-  .status-row { justify-content: flex-start; flex-wrap: nowrap; gap: 2px; overflow-x: auto; scrollbar-width: none; }
-  .status-row::-webkit-scrollbar { display: none; }
-  .status-btn { flex: none; padding: 5px 4px; font-size: 8.5px; gap: 2px; }
-  .status-btn i { font-size: 10px; }
-  /* 전면창에서는 무대에 한마디 띄우는 줄은 접고, 상태 줄만 남긴다 */
-  .say-form { display: none; }
-  .mybar { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: 'me status'; }
-
-  /* 채팅 패널이 화면 아래까지 */
-  .panel {
-    flex: 1;
-    min-height: 0;
-    height: auto;
-    border-radius: 16px;
-  }
-  .tabs { flex: none; padding: 6px 6px 0; }
-  .tab { padding: 8px 2px 9px; font-size: 11px; }
-  .tab-panel { min-height: 0; }
-  .chat-list { padding: 10px 10px 4px; }
-  .msg { gap: 6px; margin-bottom: 10px; }
-  .msg-avatar { width: 25px; height: 25px; font-size: 12px; }
-  .msg-name { font-size: 12.5px; }
-  .msg-time { font-size: 11px; }
-  .msg-text { padding: 9px 11px; font-size: 17px; }
-  .msg-image img { max-height: 210px; }
-  .composer {
-    flex: none;
-    gap: 6px;
-    padding: 8px 9px calc(8px + env(safe-area-inset-bottom, 0px));
-  }
-  .composer input { padding: 10px 11px; font-size: 17px; }
-  .composer .btn { padding: 9px 13px; font-size: 15px; }
-  .btn-attach { width: 40px; height: 40px; font-size: 19px; }
-  .attach-strip { padding: 8px 9px 0; }
-  .attach-thumb { width: 54px; height: 54px; }
-  .assist-head { padding: 8px 10px 7px; }
-  .assist-list { padding: 10px; }
-  .assist-composer textarea { padding: 9px 10px; }
-
-  /* 푸터: 설치 버튼이 있을 때만 남긴다 */
-  .app-footer { flex: none; padding: 4px 12px 6px; }
-  .app-footer p { display: none; }
-  .app-footer .foot-install { display: block; text-align: center; font-size: 10.5px; }
-  .app-footer:not(:has(.foot-install:not([hidden]))) { display: none; }
-}
-
-/* 아주 낮은 세로 화면(작은 폰·분할 화면) — 조직도와 무대를 더 접어 채팅을 지킨다 */
-@media (max-width: 600px) and (orientation: portrait) and (max-height: 560px) {
-  .org-wrap { display: none; }
-  .layout { padding: 0 8px 6px; gap: 6px; }
-  .stage { height: 72px; }
-  .mybar { padding: 4px 8px 5px; }
-  .me-text small { display: none; }
-  .tabs { padding: 4px 6px 0; }
-  .tab { padding: 6px 2px 7px; }
-  .composer { padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px)); }
+  .composer { flex: none; }
+  .attach-strip { flex: none; }
 }
