@@ -177,6 +177,183 @@
     }, 2600);
   }
 
+  /* ------------------------------ 채팅 이미지 첨부 ------------------------------
+     · 고른 사진은 브라우저 canvas 로 줄여(긴 변 1024px, JPEG 0.75) 용량을 낮춘다.
+     · data URL 로 메시지의 images 배열에 담아 Firebase office/chat 에 함께 저장한다.
+     · 별도 스토리지가 없으므로 한 메시지 3장까지, 큰 사진은 품질을 한 단계 더 낮춘다. */
+  const IMG = {
+    maxCount: 3,
+    maxSide: 1024,
+    quality: 0.75,
+    softBytes: 220 * 1024,
+    hardBytes: 380 * 1024,
+    types: /^image\/(jpeg|jpg|png|webp|gif|bmp|heic|heif)$/i,
+    exts: /\.(jpe?g|png|webp|gif|bmp|heic|heif)$/i
+  };
+
+  function dataUrlBytes(url) {
+    const i = String(url || '').indexOf(',');
+    if (i < 0) return 0;
+    return Math.round((url.length - i - 1) * 0.75);
+  }
+
+  function loadPhoto(file) {
+    return new Promise(function (resolve, reject) {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = function () { resolve({ img: img, url: url }); };
+      img.onerror = function () {
+        URL.revokeObjectURL(url);
+        reject(new Error('이미지를 열지 못했어요'));
+      };
+      img.src = url;
+    });
+  }
+
+  /* 사진 한 장 → JPEG data URL (긴 변 maxSide, 용량이 크면 품질·크기를 더 낮춘다) */
+  function compressPhoto(file) {
+    return loadPhoto(file).then(function (loaded) {
+      const img = loaded.img;
+      const w0 = img.naturalWidth || img.width || IMG.maxSide;
+      const h0 = img.naturalHeight || img.height || IMG.maxSide;
+      let side = IMG.maxSide;
+      let quality = IMG.quality;
+      let url = '';
+      for (let step = 0; step < 4; step += 1) {
+        const scale = Math.min(1, side / Math.max(w0, h0));
+        const w = Math.max(1, Math.round(w0 * scale));
+        const h = Math.max(1, Math.round(h0 * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) break;
+        ctx.fillStyle = '#fffdf8';   // 투명 PNG 는 종이색 위에 올린다
+        ctx.fillRect(0, 0, w, h);
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(img, 0, 0, w, h);
+        url = canvas.toDataURL('image/jpeg', quality);
+        const bytes = dataUrlBytes(url);
+        if (bytes <= IMG.softBytes) break;
+        if (bytes > IMG.hardBytes) side = Math.round(side * 0.78);
+        quality = Math.max(0.5, quality - 0.1);
+      }
+      URL.revokeObjectURL(loaded.url);
+      return url;
+    });
+  }
+
+  /* 말풍선 안 이미지 격자 — 누르면 크게 보기 */
+  function imageGrid(images, extraClass) {
+    const wrap = el('div', 'msg-images' + (extraClass ? ' ' + extraClass : ''));
+    (images || []).forEach(function (src, i) {
+      if (typeof src !== 'string' || src.indexOf('data:image/') !== 0) return;
+      const b = el('button', 'msg-image');
+      b.type = 'button';
+      b.setAttribute('aria-label', '첨부 이미지 ' + (i + 1) + ' 크게 보기');
+      const im = document.createElement('img');
+      im.src = src;
+      im.alt = '첨부 이미지 ' + (i + 1);
+      im.loading = 'lazy'; im.decoding = 'async';
+      b.appendChild(im);
+      b.addEventListener('click', function () { openImageViewer(src); });
+      wrap.appendChild(b);
+    });
+    return wrap.childElementCount ? wrap : null;
+  }
+
+  let viewerReturn = null;
+  function openImageViewer(src) {
+    const v = $('imgViewer');
+    if (!v || !src) return;
+    $('imgViewerImg').src = src;
+    viewerReturn = document.activeElement;
+    v.hidden = false;
+    const close = $('imgViewerClose');
+    if (close && close.focus) close.focus();
+  }
+  function closeImageViewer() {
+    const v = $('imgViewer');
+    if (!v || v.hidden) return;
+    v.hidden = true;
+    $('imgViewerImg').removeAttribute('src');
+    if (viewerReturn && viewerReturn.focus) viewerReturn.focus();
+    viewerReturn = null;
+  }
+
+  /* 입력창 위 첨부 미리보기 한 벌 (채팅·지시가 같이 쓴다) */
+  function attachBox(opts) {
+    const fileInput = $(opts.fileInput);
+    const addBtn = $(opts.addBtn);
+    const strip = $(opts.strip);
+    let files = [];
+    let busy = 0;
+
+    function render() {
+      if (!strip) return;
+      strip.textContent = '';
+      strip.hidden = !files.length;
+      files.forEach(function (item, i) {
+        const cell = el('div', 'attach-thumb');
+        const im = document.createElement('img');
+        im.src = item.src;
+        im.alt = '첨부한 이미지 ' + (i + 1);
+        cell.appendChild(im);
+        const del = el('button', 'attach-remove', '×');
+        del.type = 'button';
+        del.setAttribute('aria-label', '첨부 이미지 ' + (i + 1) + ' 삭제');
+        del.addEventListener('click', function () {
+          files.splice(i, 1);
+          render();
+        });
+        cell.appendChild(del);
+        strip.appendChild(cell);
+      });
+      if (addBtn) addBtn.classList.toggle('is-busy', busy > 0);
+    }
+
+    function addFiles(picked) {
+      const list = Array.prototype.slice.call(picked || []);
+      if (!list.length) return;
+      const room = IMG.maxCount - (files.length + busy);
+      if (room <= 0) { toast('사진은 한 번에 ' + IMG.maxCount + '장까지 붙일 수 있어요'); return; }
+      const use = list.filter(function (f) {
+        return f && ((f.type && IMG.types.test(f.type)) || IMG.exts.test(f.name || ''));
+      });
+      if (!use.length) { toast('이미지 파일만 붙일 수 있어요'); return; }
+      const trimmed = use.slice(0, room);
+      if (use.length > room) toast('사진은 한 번에 ' + IMG.maxCount + '장까지 붙일 수 있어요');
+      trimmed.forEach(function (f) {
+        busy += 1;
+        render();
+        compressPhoto(f).then(function (src) {
+          files.push({ src: src, name: f.name || '' });
+        }, function () {
+          toast('사진을 읽지 못했어요: ' + (f.name || '이미지'));
+        }).then(function () {
+          busy -= 1;
+          render();
+        });
+      });
+    }
+
+    if (addBtn && fileInput) {
+      addBtn.addEventListener('click', function () { fileInput.click(); });
+    }
+    if (fileInput) {
+      fileInput.addEventListener('change', function () {
+        addFiles(fileInput.files);
+        fileInput.value = '';
+      });
+    }
+
+    return {
+      get: function () { return files.map(function (f) { return f.src; }); },
+      busy: function () { return busy; },
+      clear: function () { files = []; render(); }
+    };
+  }
+
   /* ------------------------------ 방 핫스팟 ------------------------------ */
   function buildSpots() {
     spotLayer.textContent = '';
@@ -400,20 +577,37 @@
     renderFeed();
   }
 
-  function pushChat(member, text) {
+  function pushChat(member, text, images) {
     const item = {
       id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
       name: member.name, glyph: member.glyph, color: member.color,
-      userId: member.id, text: text, ts: Date.now()
+      userId: member.id, text: text || '', ts: Date.now()
     };
+    if (images && images.length) item.images = images.slice(0, IMG.maxCount);
     if (state.mode === 'live' && fb) {
       fb.push(fb.ref(fb.db, 'office/chat'), item).catch(function () { toast('메시지를 보내지 못했어요'); });
       return;
     }
     state.chat.push(item);
-    if (state.chat.length > 150) state.chat = state.chat.slice(-150);
-    store.set(K.chat, state.chat);
+    saveLocalChat();
     renderChat(true);
+  }
+
+  /* 로컬 체험 모드 저장 — 사진이 쌓여 저장 공간이 부족하면 오래된 사진부터 지운다 */
+  function saveLocalChat() {
+    if (state.chat.length > 150) state.chat = state.chat.slice(-150);
+    try {
+      localStorage.setItem(K.chat, JSON.stringify(state.chat));
+      return;
+    } catch (e) { /* 용량 초과 — 아래에서 사진을 줄여 다시 시도한다 */ }
+    for (let i = 0; i < state.chat.length; i += 1) {
+      const m = state.chat[i];
+      if (m.images) { delete m.images; }
+      try {
+        localStorage.setItem(K.chat, JSON.stringify(state.chat));
+        return;
+      } catch (err) { /* 계속 줄인다 */ }
+    }
   }
 
   function pushBoard(member, text) {
@@ -517,6 +711,7 @@
       const li = el('li', 'msg');
       if (msg.userId === state.meId) li.classList.add('is-mine');
       if (msg.system) li.classList.add('is-system');
+      const imgs = Array.isArray(msg.images) ? msg.images : [];
 
       if (!msg.system) {
         const av = el('span', 'msg-avatar', msg.glyph || 'ㅍ');
@@ -531,7 +726,9 @@
       const time = el('span', 'msg-time', timeAgo(msg.ts));
       head.appendChild(time);
       body.appendChild(head);
-      body.appendChild(el('div', 'msg-text', msg.text));
+      if (msg.text) body.appendChild(el('div', 'msg-text', msg.text));
+      const grid = imageGrid(imgs);
+      if (grid) body.appendChild(grid);
       li.appendChild(body);
       list.appendChild(li);
     });
@@ -994,9 +1191,11 @@
         fb.onDisconnect(fb.ref(fb.db, 'office/members/' + me.id)).remove();
       }
       myChat.forEach(function (m) {
-        fb.push(fb.ref(fb.db, 'office/chat'), {
+        const item = {
           name: m.name, glyph: m.glyph, color: m.color, userId: m.userId, text: m.text, ts: m.ts
-        }).catch(function () {});
+        };
+        if (Array.isArray(m.images) && m.images.length) item.images = m.images;
+        fb.push(fb.ref(fb.db, 'office/chat'), item).catch(function () {});
       });
       myBoard.forEach(function (m) {
         fb.push(fb.ref(fb.db, 'office/board'), {
@@ -1236,7 +1435,9 @@
     head.appendChild(el('strong', null, mine ? '대표' : node.name + (msg.via === 'office' ? ' · 전달' : '')));
     if (msg.ts) head.appendChild(el('span', null, timeAgo(msg.ts)));
     body.appendChild(head);
-    body.appendChild(el('div', 'a-text' + (msg.tone ? ' is-' + msg.tone : ''), msg.text));
+    if (msg.text) body.appendChild(el('div', 'a-text' + (msg.tone ? ' is-' + msg.tone : ''), msg.text));
+    const grid = imageGrid(msg.images, 'a-images');
+    if (grid) body.appendChild(grid);
     li.appendChild(body);
     return li;
   }
@@ -1276,22 +1477,25 @@
     if (!ASSIST) return;
     const input = $('assistInput');
     const text = input.value.trim();
-    if (!text) return;
+    const images = assistAttach ? assistAttach.get() : [];
+    if (!text && !images.length) return;
+    if (assistAttach && assistAttach.busy()) { toast('사진을 준비하는 중이에요'); return; }
     if (assistBusy) { toast('답을 기다리는 중이에요'); return; }
     input.value = '';
     input.style.height = '';
     const node = assistNode(assistTarget);
-    ASSIST.appendThread(assistTarget, { role: 'user', text: text, ts: Date.now() });
+    ASSIST.appendThread(assistTarget, { role: 'user', text: text, images: images, ts: Date.now() });
+    if (assistAttach) assistAttach.clear();
     renderAssist();
 
     if (assistTarget === 'chief' || !ASSIST.hasKey(node.provider)) {
-      sendViaOffice(assistTarget, text);
+      sendViaOffice(assistTarget, text, images);
       return;
     }
-    askPart(node, text);
+    askPart(node, text, images);
   }
 
-  function askPart(node, text) {
+  function askPart(node, text, images) {
     const list = $('assistList');
     const button = $('assistForm') ? $('assistForm').querySelector('button[type="submit"]') : null;
     assistBusy = true;
@@ -1310,7 +1514,7 @@
     wait.appendChild(body);
     if (list) { list.appendChild(wait); list.scrollTop = list.scrollHeight; }
 
-    ASSIST.ask(node.provider, text).then(function (res) {
+    ASSIST.ask(node.provider, text, { images: images }).then(function (res) {
       ASSIST.appendThread(node.id, { role: 'assistant', text: res.text, ts: Date.now(), model: res.model });
       speakOnStage(node.id, res.text);
     }, function (err) {
@@ -1328,7 +1532,7 @@
     });
   }
 
-  function sendViaOffice(target, text) {
+  function sendViaOffice(target, text, images) {
     if (state.mode !== 'live' || !fb) {
       ASSIST.appendThread(target, {
         role: 'note',
@@ -1344,11 +1548,12 @@
       name: me.name, glyph: me.glyph, color: me.color, userId: me.id,
       to: target, text: ASSIST.prefixFor(target) + text, ts: Date.now()
     };
+    if (images && images.length) payload.images = images.slice(0, IMG.maxCount);
     fb.push(fb.ref(fb.db, 'office/chat'), payload).catch(function () {
       toast('전달하지 못했어요. 연결을 확인해 주세요.');
     });
     const actor = state.actors.get(state.meId);
-    if (actor) setBubble(actor, shortText(text));
+    if (actor) setBubble(actor, shortText(text || '사진을 보냈어요'));
     ASSIST.appendThread(target, {
       role: 'note',
       text: '실장에게 전달했어요. 답은 채팅 탭에 올라옵니다(10분 주기 확인).',
@@ -1480,14 +1685,17 @@
       e.preventDefault();
       const input = $('chatInput');
       const text = input.value.trim();
-      if (!text) return;
+      const images = chatAttach ? chatAttach.get() : [];
+      if (!text && !images.length) return;
+      if (chatAttach && chatAttach.busy()) { toast('사진을 준비하는 중이에요'); return; }
       if (!state.joined) { openJoin(); return; }
       const me = state.members.get(state.meId);
       if (!me) return;
-      pushChat(me, text);
+      pushChat(me, text, images);
       input.value = '';
+      if (chatAttach) chatAttach.clear();
       const a = state.actors.get(me.id);
-      if (a) setBubble(a, text.length > 24 ? text.slice(0, 24) + '…' : text);
+      if (a) setBubble(a, shortText(text || '사진을 보냈어요'));
     });
 
     $('boardForm').addEventListener('submit', function (e) {
@@ -1520,7 +1728,8 @@
 
     document.addEventListener('keydown', function (e) {
       if (e.key !== 'Escape') return;
-      if (!$('joinModal').hidden) closeJoin();
+      if (!$('imgViewer').hidden) closeImageViewer();
+      else if (!$('joinModal').hidden) closeJoin();
       else if (!$('fbModal').hidden) $('fbModal').hidden = true;
     });
 
@@ -1615,10 +1824,29 @@
   }
 
   /* ------------------------------ 시작 ------------------------------ */
+  /* 첨부 미리보기 두 벌 (채팅·지시) */
+  let chatAttach = null;
+  let assistAttach = null;
+
+  function initAttach() {
+    chatAttach = attachBox({ fileInput: 'chatFiles', addBtn: 'chatAttach', strip: 'chatAttachStrip' });
+    assistAttach = attachBox({ fileInput: 'assistFiles', addBtn: 'assistAttach', strip: 'assistAttachStrip' });
+
+    const viewer = $('imgViewer');
+    if (viewer) {
+      viewer.addEventListener('click', function (e) {
+        if (e.target === viewer) closeImageViewer();
+      });
+    }
+    const closeBtn = $('imgViewerClose');
+    if (closeBtn) closeBtn.addEventListener('click', closeImageViewer);
+  }
+
   function boot() {
     buildSpots();
     buildJoinerUI();
     bindEvents();
+    initAttach();
     initAssist();
 
     // 화면은 바로 띄우고(로컬 시뮬레이션), 실시간 연결은 뒤에서 확인해 전환한다

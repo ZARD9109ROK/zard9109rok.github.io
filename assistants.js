@@ -126,6 +126,11 @@
     ['chief', 'gemini', 'grok'].forEach(function (id) {
       if (threads[id] && threads[id].length > 40) threads[id] = threads[id].slice(-40);
     });
+    if (lsSet(K.thread, JSON.stringify(threads))) return;
+    // 사진이 쌓여 저장 공간이 부족하면 오래된 메시지의 사진부터 지우고 다시 시도한다
+    ['chief', 'gemini', 'grok'].forEach(function (id) {
+      (threads[id] || []).forEach(function (m) { if (m && m.images) delete m.images; });
+    });
     lsSet(K.thread, JSON.stringify(threads));
   }
   function getThread(target) { return readThreads()[target] || []; }
@@ -186,12 +191,26 @@
   }
 
   /* ------------------------------ 호출 ------------------------------ */
-  function callGemini(model, key, text, maxTokens, system, signal) {
+  /* data URL 사진 → Gemini inline_data 파트 (제미나이가 실제로 보고 답한다) */
+  function inlineImageParts(images) {
+    var out = [];
+    (images || []).forEach(function (src) {
+      if (typeof src !== 'string') return;
+      var m = /^data:(image\/[a-z0-9.+-]+);base64,(.+)$/i.exec(src);
+      if (!m) return;
+      out.push({ inline_data: { mime_type: m[1].toLowerCase(), data: m[2] } });
+    });
+    return out.slice(0, 3);
+  }
+
+  function callGemini(model, key, text, maxTokens, system, signal, images) {
     var url = 'https://generativelanguage.googleapis.com/v1beta/models/' +
       encodeURIComponent(model) + ':generateContent';
+    var userParts = [{ text: text || '첨부한 사진을 보고 알려 주세요.' }];
+    inlineImageParts(images).forEach(function (p) { userParts.push(p); });
     var body = {
       systemInstruction: { parts: [{ text: system }] },
-      contents: [{ role: 'user', parts: [{ text: text }] }],
+      contents: [{ role: 'user', parts: userParts }],
       generationConfig: { temperature: 0.6, maxOutputTokens: maxTokens }
     };
     return fetch(url, {
@@ -217,14 +236,20 @@
     });
   }
 
-  function callGroq(model, key, text, maxTokens, system, signal) {
+  function callGroq(model, key, text, maxTokens, system, signal, images) {
+    var note = '';
+    if (images && images.length) {
+      note = '[사진 ' + images.length + '장이 함께 첨부되었습니다. 이 모델은 이미지를 직접 볼 수 없으니, ' +
+        '사진 내용은 확인하지 못한다는 점을 자연스럽게 알리고 글로 답할 수 있는 부분만 답해 주세요.]';
+    }
+    var userText = text ? (text + (note ? '\n\n' + note : '')) : note;
     var body = {
       model: model,
       temperature: 0.5,
       max_tokens: maxTokens,
       messages: [
         { role: 'system', content: system },
-        { role: 'user', content: text }
+        { role: 'user', content: userText }
       ]
     };
     return fetch('https://api.groq.com/openai/v1/chat/completions', {
@@ -259,8 +284,8 @@
     var signal = ctrl ? ctrl.signal : undefined;
 
     var run = provider === 'gemini'
-      ? callGemini(model, key, text, maxTokens, p.system, signal)
-      : callGroq(model, key, text, maxTokens, p.system, signal);
+      ? callGemini(model, key, text, maxTokens, p.system, signal, opts.images)
+      : callGroq(model, key, text, maxTokens, p.system, signal, opts.images);
 
     return run.then(function (res) {
       if (timer) clearTimeout(timer);
