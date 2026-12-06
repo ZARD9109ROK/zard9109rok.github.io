@@ -1807,8 +1807,10 @@ button.org-node:hover .org-go { background: rgba(126, 196, 90, .3); }
     border: 0;
   }
   body:not(.is-dash) .mode-badge .mode-dot { width: 8px; height: 8px; }
-  .hdr-nav { padding: 6px 8px; font-size: 10.5px; }
   body:not(.is-dash) .btn-soft { padding: 7px 9px; font-size: 11px; }
+  /* 대시보드 버튼은 좁은 전면창에서 📊 아이콘만 (화면 낭독기는 aria-label 그대로 읽음) */
+  body:not(.is-dash) .hdr-nav { padding: 7px 9px; font-size: 0; line-height: 1; }
+  body:not(.is-dash) .hdr-nav::before { content: '📊'; font-size: 15px; }
   .pin-lock-btn { padding: 7px 9px; font-size: 12px; }
   .ceo-chip { display: none; }
 
@@ -1879,9 +1881,9 @@ button.org-node:hover .org-go { background: rgba(126, 196, 90, .3); }
   .me-text strong { font-size: 11.5px; }
   .me-text small { font-size: 10px; max-width: 92px; }
   .ceo-tag { display: none; }
-  .status-row { justify-content: flex-start; flex-wrap: nowrap; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+  .status-row { justify-content: flex-start; flex-wrap: nowrap; gap: 2px; overflow-x: auto; scrollbar-width: none; }
   .status-row::-webkit-scrollbar { display: none; }
-  .status-btn { flex: none; padding: 5px 8px; font-size: 9.5px; gap: 3px; }
+  .status-btn { flex: none; padding: 5px 4px; font-size: 8.5px; gap: 2px; }
   .status-btn i { font-size: 10px; }
   /* 전면창에서는 무대에 한마디 띄우는 줄은 접고, 상태 줄만 남긴다 */
   .say-form { display: none; }
