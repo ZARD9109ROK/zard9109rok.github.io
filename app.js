@@ -145,6 +145,26 @@
     if (text != null) n.textContent = text;
     return n;
   }
+  /* 메시지 본문 — 빈 줄로 나뉜 문단과 번호/글머리 목록을 칸으로 나눠
+     문단 사이·목록 항목 사이에 읽기 좋은 여백을 준다. 글자는 그대로 쓴다. */
+  function fillText(box, text) {
+    const raw = String(text == null ? '' : text);
+    raw.split(/\n{2,}/).forEach(function (par) {
+      if (!par.trim()) return;
+      const lines = par.split('\n');
+      const listy = lines.length > 1 && lines.every(function (l) {
+        return /^\s*(\d+[.)]|[-•*·])\s/.test(l);
+      });
+      const p = el('div', listy ? 'tx-p tx-list' : 'tx-p');
+      if (listy) {
+        lines.forEach(function (l) { p.appendChild(el('div', 'tx-li', l)); });
+      } else {
+        p.textContent = par;
+      }
+      box.appendChild(p);
+    });
+    return box;
+  }
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 
   // 받침에 맞춰 조사를 골라 준다 (로/으로, 이/가, 은/는)
@@ -726,7 +746,7 @@
       const time = el('span', 'msg-time', timeAgo(msg.ts));
       head.appendChild(time);
       body.appendChild(head);
-      if (msg.text) body.appendChild(el('div', 'msg-text', msg.text));
+      if (msg.text) body.appendChild(fillText(el('div', 'msg-text'), msg.text));
       const grid = imageGrid(imgs);
       if (grid) body.appendChild(grid);
       li.appendChild(body);
@@ -1435,7 +1455,10 @@
     head.appendChild(el('strong', null, mine ? '대표' : node.name + (msg.via === 'office' ? ' · 전달' : '')));
     if (msg.ts) head.appendChild(el('span', null, timeAgo(msg.ts)));
     body.appendChild(head);
-    if (msg.text) body.appendChild(el('div', 'a-text' + (msg.tone ? ' is-' + msg.tone : ''), msg.text));
+    if (msg.text) {
+      const box = el('div', 'a-text' + (msg.tone ? ' is-' + msg.tone : ''));
+      body.appendChild(fillText(box, msg.text));
+    }
     const grid = imageGrid(msg.images, 'a-images');
     if (grid) body.appendChild(grid);
     li.appendChild(body);
