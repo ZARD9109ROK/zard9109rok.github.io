@@ -302,51 +302,83 @@
   }
 
   /* 고른 동영상 파일을 열어 크기·길이를 읽고, 포스터를 뜰 장면까지 준비한다
-     (0:00 이 검은 화면인 영상이 많아 조금 들어간 장면을 쓴다) */
+     (0:00 이 검은 화면인 영상이 많아 조금 들어간 장면을 쓴다)
+     · 브라우저가 그 코덱을 풀지 못해도(예: Chromium 의 HEVC/H.265) 첨부 자체는 막지 않는다.
+       그때는 el=null, poster='' 로 돌려주고 말풍선은 기본 동영상 카드로 그려진다.
+     · 첫 장면을 못 뜨면 3.4초 안에 그대로 넘어간다 (15초씩 매달려 있지 않는다).
+     · reject 하지 않는 함수다 — 여기서 실패해도 사용자는 파일을 붙일 수 있어야 한다. */
   function loadVideoFile(file) {
-    return new Promise(function (resolve, reject) {
+    return new Promise(function (resolve) {
       const url = URL.createObjectURL(file);
       const v = document.createElement('video');
+      const snap = { el: null, node: v, w: 0, h: 0, dur: 0, url: url, decoded: false };
       let settled = false;
+      let hasFrame = false;
+      let seekTimer = 0;
+      let deadline = 0;
+      const clearTimers = function () {
+        if (seekTimer) { clearTimeout(seekTimer); seekTimer = 0; }
+        if (deadline) { clearTimeout(deadline); deadline = 0; }
+      };
+      const readMeta = function () {
+        const w = v.videoWidth || 0;
+        const h = v.videoHeight || 0;
+        if (w && h) { snap.w = w; snap.h = h; }
+        if (isFinite(v.duration) && v.duration > 0) snap.dur = v.duration;
+      };
+      /* el 이 있으면 그 장면을 포스터로 뜰 수 있다, 없으면 읽은 정보만 들고 통과한다 */
+      const finish = function (el) {
+        if (settled) return;
+        settled = true;
+        clearTimers();
+        v.onloadedmetadata = null;
+        v.onloadeddata = null;
+        v.onseeked = null;
+        v.onerror = null;
+        readMeta();
+        snap.el = el || null;
+        snap.decoded = !!el;
+        resolve(snap);
+      };
+      const seekForPoster = function () {
+        if (settled) return;
+        if (v.readyState < 2) return;      // 아직 그릴 프레임이 없다
+        /* videoWidth 가 0 이면 그림은 못 풀고 소리만 읽힌 것이다 (HEVC 등)
+           — 그때는 빈 포스터를 만들지 않고 기본 카드로 넘긴다 */
+        if (!v.videoWidth || !v.videoHeight) { finish(null); return; }
+        hasFrame = true;
+        readMeta();
+        const dur = snap.dur;
+        if (!dur) { finish(v); return; }
+        v.onseeked = function () { finish(v); };
+        seekTimer = setTimeout(function () { finish(v); }, 900);
+        try { v.currentTime = Math.min(0.4, dur / 3); } catch (e) { finish(v); }
+      };
       v.preload = 'auto';
       v.muted = true;
       v.playsInline = true;
       v.setAttribute('playsinline', '');
-      const fail = function () {
-        if (settled) return;
-        settled = true;
-        URL.revokeObjectURL(url);
-        reject(new Error('동영상을 열지 못했어요. 다른 파일을 골라 주세요.'));
-      };
-      const done = function () {
-        if (settled) return;
-        const dur = isFinite(v.duration) ? v.duration : 0;
-        const snap = {
-          el: v,
-          w: v.videoWidth || 0,
-          h: v.videoHeight || 0,
-          dur: dur
-        };
-        if (!dur) { settled = true; resolve(snap); return; }
-        let moved = false;
-        const settle = function () {
-          if (moved) return;
-          moved = true;
-          settled = true;
-          resolve(snap);
-        };
-        v.addEventListener('seeked', settle, { once: true });
-        try { v.currentTime = Math.min(0.4, dur / 3); } catch (e) { settle(); }
-        setTimeout(settle, 1500);
-      };
-      v.onloadeddata = done;
-      v.onerror = fail;
-      setTimeout(fail, 15000);
+      v.onloadedmetadata = readMeta;
+      v.onloadeddata = seekForPoster;
+      /* 코덱을 못 풀면 여기로 온다 — 해상도·길이를 읽었으면 그대로 들고, 첨부는 통과시킨다 */
+      v.onerror = function () { finish(null); };
+      deadline = setTimeout(function () { finish(hasFrame ? v : null); }, 3400);
       v.src = url;
     });
   }
 
+  /* 포스터를 뜬 뒤 <video>·blob URL 을 놓아 준다 */
+  function releaseVideoSnap(snap) {
+    if (!snap) return;
+    try {
+      if (snap.node) { snap.node.removeAttribute('src'); snap.node.load(); }
+    } catch (e) { /* 무시 */ }
+    if (snap.url) { try { URL.revokeObjectURL(snap.url); } catch (e) { /* 무시 */ } }
+  }
+
   function grabPoster(v, w, h) {
+    /* 해상도를 모르거나 그림이 없으면 포스터를 만들지 않는다 (기본 카드로 그린다) */
+    if (!v || !(Number(w) > 0) || !(Number(h) > 0)) return '';
     const long = Math.max(w || 0, h || 0) || 1;
     const scale = Math.min(1, VID.posterSide / long);
     const dw = Math.max(1, Math.round((w || 16) * scale));
@@ -421,6 +453,9 @@
       bytes: Number(v.bytes) || 0
     };
     if (v.poster) out.poster = v.poster;
+    /* 포스터가 없을 때 기본 카드에 파일명을 보여 준다 (짧게) */
+    const nm = String(v.name || '').trim();
+    if (nm) out.name = nm.slice(0, 80);
     return out;
   }
 
@@ -469,14 +504,19 @@
     return wrap.childElementCount ? wrap : null;
   }
 
-  /* 말풍선 안 동영상 — 늘 포스터(썸네일)와 재생 배지로 두고,
-     재생을 누를 때 그때 본문을 받아 <video> 에 물린다 (처음부터 내려받지 않는다) */
+  /* 말풍선 안 동영상 — 늘 포스터(썸네일)나 기본 카드로 두고,
+     재생을 누를 때 그때 본문을 받아 <video> 에 물린다 (처음부터 내려받지 않는다)
+     · 포스터가 없으면(코덱을 못 풀었거나 썸네일 추출 실패) 어두운 기본 카드로 그린다
+     · 이 브라우저가 재생하지 못하면 휴대폰에 저장할 수 있는 링크를 함께 준다 */
   function videoBlock(meta, maxW, maxH) {
     if (!meta) return null;
     if (!meta.mid && !meta.src) return null;
     const w = Math.max(1, Number(meta.w) || 16);
     const h = Math.max(1, Number(meta.h) || 9);
     const scale = Math.min((maxW || 260) / w, (maxH || 300) / h);
+    const name = String(meta.name || '').trim();
+    const sizeLine = [meta.dur ? formatDur(meta.dur) : '', meta.bytes ? formatBytes(meta.bytes) : '']
+      .filter(Boolean).join(' · ');
     const wrap = el('div', 'msg-video');
     wrap.style.width = Math.max(96, Math.round(w * scale)) + 'px';
     wrap.style.height = Math.max(72, Math.round(h * scale)) + 'px';
@@ -489,51 +529,136 @@
     v.preload = 'metadata';
     v.className = 'msg-video-el';
     v.setAttribute('aria-label', '첨부 동영상' + (meta.dur ? ' · ' + formatDur(meta.dur) : '') + ' 재생');
-    v.addEventListener('error', function () {
-      if (!v.getAttribute('src')) return;
-      toast('이 동영상은 이 브라우저에서 재생되지 않는 형식이에요. mp4로 저장해 다시 올려 주세요.');
-    });
 
-    /* 썸네일은 <img> 로 그린다 — 본문을 물리기 전에도 항상 보이게 */
-    if (meta.poster) {
+    const plain = !meta.poster;
+    if (plain) wrap.classList.add('is-plain');
+
+    let cardBtn = null;
+    let cardIcon = null;
+    if (plain) {
+      /* 썸네일을 못 뽑은 동영상 — ▶ + 파일명 + 길이·용량 카드 (누르면 재생) */
+      cardBtn = el('button', 'msg-video-card');
+      cardBtn.type = 'button';
+      cardBtn.setAttribute('aria-label', '동영상 불러와 재생');
+      cardIcon = el('span', 'msg-video-card-icon', '▶');
+      cardIcon.setAttribute('aria-hidden', 'true');
+      cardBtn.appendChild(cardIcon);
+      const txt = el('span', 'msg-video-card-text');
+      txt.appendChild(el('b', 'msg-video-card-name', name || '첨부 동영상'));
+      txt.appendChild(el('span', 'msg-video-card-meta', sizeLine || '동영상'));
+      cardBtn.appendChild(txt);
+      cardBtn.addEventListener('click', function () { start(); });
+    } else {
+      /* 썸네일은 <img> 로 그린다 — 본문을 물리기 전에도 항상 보이게 */
       const thumb = el('img', 'msg-video-poster');
       thumb.src = meta.poster;
       thumb.alt = '첨부 동영상 썸네일';
       thumb.setAttribute('aria-hidden', 'true');
       wrap.appendChild(thumb);
-    } else {
-      wrap.classList.add('is-ready');
     }
     wrap.appendChild(v);
+    if (cardBtn) wrap.appendChild(cardBtn);
 
-    const play = el('button', 'msg-video-play');
-    play.type = 'button';
-    play.setAttribute('aria-label', '동영상 불러와 재생');
-    const icon = el('span', 'msg-video-play-icon', '▶');
-    icon.setAttribute('aria-hidden', 'true');
-    play.appendChild(icon);
-    if (meta.dur) play.appendChild(el('span', 'msg-video-dur', formatDur(meta.dur)));
-    play.addEventListener('click', function () {
-      if (play.disabled) return;
-      play.disabled = true;
-      play.classList.add('is-loading');
-      icon.textContent = '…';
+    let playBtn = null;
+    let playIcon = null;
+    if (!plain) {
+      playBtn = el('button', 'msg-video-play');
+      playBtn.type = 'button';
+      playBtn.setAttribute('aria-label', '동영상 불러와 재생');
+      playIcon = el('span', 'msg-video-play-icon', '▶');
+      playIcon.setAttribute('aria-hidden', 'true');
+      playBtn.appendChild(playIcon);
+      if (meta.dur) playBtn.appendChild(el('span', 'msg-video-dur', formatDur(meta.dur)));
+      playBtn.addEventListener('click', function () { start(); });
+      wrap.appendChild(playBtn);
+    }
+
+    let dataNow = '';
+    let busy = false;
+
+    /* 본문을 그때 받아 <video> 에 물린다 */
+    function start() {
+      if (busy) return;
+      busy = true;
+      wrap.classList.add('is-loading');
+      if (playBtn) { playBtn.disabled = true; playBtn.classList.add('is-loading'); playIcon.textContent = '…'; }
+      if (cardBtn) { cardBtn.classList.add('is-loading'); if (cardIcon) cardIcon.textContent = '…'; }
       const pick = meta.mid ? fetchVideoData(meta.mid) : Promise.resolve(meta.src || '');
       pick.then(function (data) {
         if (!data) throw new Error('empty');
+        dataNow = data;
         v.src = data;
         wrap.classList.add('is-ready');
-        play.remove();
+        wrap.classList.remove('is-loading');
+        if (playBtn) playBtn.remove();
+        if (cardBtn) cardBtn.remove();
         const p = v.play();
         if (p && p.catch) p.catch(function () { /* 사용자가 재생을 다시 누르면 된다 */ });
       }).catch(function () {
-        play.disabled = false;
-        play.classList.remove('is-loading');
-        icon.textContent = '▶';
+        busy = false;
+        wrap.classList.remove('is-loading');
+        if (playBtn) { playBtn.disabled = false; playBtn.classList.remove('is-loading'); playIcon.textContent = '▶'; }
+        if (cardBtn) { cardBtn.classList.remove('is-loading'); if (cardIcon) cardIcon.textContent = '▶'; }
         toast('동영상을 불러오지 못했어요. 연결을 확인한 뒤 다시 눌러 주세요.');
       });
+    }
+
+    function saveName() {
+      if (/\.[a-z0-9]{2,5}$/i.test(name)) return name;
+      const mt = String(meta.mime || '').toLowerCase();
+      const ext = mt.indexOf('quicktime') > -1 ? '.mov'
+        : mt.indexOf('webm') > -1 ? '.webm'
+        : mt.indexOf('3gpp') > -1 ? '.3gp' : '.mp4';
+      return (name || 'video') + ext;
+    }
+
+    /* 이 브라우저가 재생하지 못하는 형식 — 안내 + 내려받기 링크 */
+    function showFail() {
+      if (wrap.querySelector('.msg-video-fail')) return;
+      try { v.pause(); } catch (e) { /* 무시 */ }
+      wrap.classList.remove('is-ready', 'is-loading');
+      const box = el('div', 'msg-video-fail');
+      const ic = el('span', 'msg-video-fail-icon', '🎬');
+      ic.setAttribute('aria-hidden', 'true');
+      box.appendChild(ic);
+      box.appendChild(el('span', 'msg-video-fail-text', '여기서는 재생할 수 없는 형식이에요'));
+      if (dataNow) {
+        const a = document.createElement('a');
+        a.className = 'msg-video-save';
+        a.href = dataNow;
+        a.setAttribute('download', saveName());
+        a.textContent = '⬇ 휴대폰에 저장';
+        a.addEventListener('click', function (e) { e.stopPropagation(); });
+        box.appendChild(a);
+      }
+      wrap.appendChild(box);
+    }
+
+    v.addEventListener('error', function () {
+      if (!v.getAttribute('src')) return;
+      showFail();
+      toast('이 동영상은 이 브라우저에서 재생되지 않는 형식이에요. 저장 버튼으로 휴대폰에 내려받아 주세요.');
     });
-    wrap.appendChild(play);
+    /* 코덱을 풀지 못하면 error 없이 소리만 나오는 경우가 있다 (Chromium 의 HEVC)
+       — 곧바로 단정하지 않고, 재생이 시작된 뒤에도 그림(videoWidth)이 없으면 저장 링크를 준다 */
+    let noPicTimer = 0;
+    function checkPicture() {
+      if (!v.getAttribute('src')) return;
+      if (v.videoWidth > 0) {
+        if (noPicTimer) { clearTimeout(noPicTimer); noPicTimer = 0; }
+        return;
+      }
+      if (noPicTimer) return;
+      noPicTimer = setTimeout(function () {
+        noPicTimer = 0;
+        if (!v.getAttribute('src')) return;
+        if (!v.videoWidth && v.readyState >= 2) showFail();
+      }, 900);
+    }
+    v.addEventListener('loadeddata', checkPicture);
+    v.addEventListener('playing', checkPicture);
+    v.addEventListener('timeupdate', checkPicture);
+
     return wrap;
   }
 
@@ -612,10 +737,18 @@
       items.forEach(function (item, i) {
         const isVideo = item.kind === 'video';
         const cell = el('div', 'attach-thumb' + (isVideo ? ' is-video' : ''));
-        const im = document.createElement('img');
-        im.src = isVideo ? (item.poster || '') : item.src;
-        im.alt = (isVideo ? '첨부한 동영상 ' : '첨부한 사진 ') + (i + 1);
-        cell.appendChild(im);
+        if (isVideo && !item.poster) {
+          /* 썸네일을 못 뽑은 동영상 (HEVC 등) — 깨진 <img> 대신 기본 배지 */
+          cell.classList.add('is-noposter');
+          const glyph = el('span', 'attach-video-glyph', '🎬');
+          glyph.setAttribute('aria-hidden', 'true');
+          cell.appendChild(glyph);
+        } else {
+          const im = document.createElement('img');
+          im.src = isVideo ? (item.poster || '') : item.src;
+          im.alt = (isVideo ? '첨부한 동영상 ' : '첨부한 사진 ') + (i + 1);
+          cell.appendChild(im);
+        }
         if (isVideo) {
           const badge = el('span', 'attach-video-badge', '▶' + (item.dur ? ' ' + formatDur(item.dur) : ''));
           badge.setAttribute('aria-hidden', 'true');
@@ -644,14 +777,20 @@
       if (addBtn) addBtn.classList.toggle('is-busy', busy > 0);
     }
 
-    /* 동영상 파일 → 포스터 + data URL 한 벌 */
+    /* 동영상 파일 → 포스터(뜰 수 있을 때만) + data URL 한 벌
+       · 브라우저가 코덱을 풀지 못해도 poster:'' 로 통과시킨다 — 첨부를 막지 않는다 */
     function prepareVideo(file) {
+      let snap = null;
       return loadVideoFile(file).then(function (loaded) {
+        snap = loaded;
         const dur = loaded.dur || 0;
         if (dur && dur > VID.maxDur) {
           throw new Error('동영상은 ' + VID.maxDur + '초까지 붙일 수 있어요. (고른 영상 ' + formatDur(dur) + ')');
         }
-        const poster = grabPoster(loaded.el, loaded.w, loaded.h);
+        let poster = '';
+        if (loaded.el) {
+          try { poster = grabPoster(loaded.el, loaded.w, loaded.h); } catch (e) { poster = ''; }
+        }
         return fileDataUrl(file).then(function (data) {
           return {
             kind: 'video',
@@ -666,6 +805,12 @@
             name: file.name || ''
           };
         });
+      }).then(function (item) {
+        releaseVideoSnap(snap);
+        return item;
+      }, function (err) {
+        releaseVideoSnap(snap);
+        throw err;
       });
     }
 
@@ -1948,6 +2093,8 @@
     ASSIST.appendThread(target, {
       role: 'user', text: text, images: att.images, videos: att.videos.map(videoMeta), ts: Date.now()
     });
+    /* 붙인 영상을 이번 화면에서 바로 다시 볼 수 있게 본문을 기억해 둔다 */
+    att.videos.forEach(function (v) { if (v && v.mid && v.data) mediaRemember(v.mid, v.data); });
     if (assistAttach) assistAttach.clear();
     renderAssist();
 
@@ -2349,6 +2496,15 @@
     }
     const closeBtn = $('imgViewerClose');
     if (closeBtn) closeBtn.addEventListener('click', closeImageViewer);
+
+    /* 크게 보기에서도 재생이 안 되는 형식(HEVC 등)이면 조용히 넘기지 않고 알린다 */
+    const vd = $('imgViewerVideo');
+    if (vd) {
+      vd.addEventListener('error', function () {
+        if (!vd.getAttribute('src')) return;
+        toast('이 동영상은 이 브라우저에서 재생되지 않는 형식이에요. 휴대폰에 저장해 재생해 주세요.');
+      });
+    }
   }
 
   function boot() {

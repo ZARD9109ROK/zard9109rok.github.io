@@ -1697,6 +1697,21 @@ button.org-node:hover .org-go { background: rgba(126, 196, 90, .3); }
 
 /* 동영상 썸네일 + 재생 배지·길이 */
 .attach-thumb.is-video { cursor: pointer; background: #0b1018; }
+/* 썸네일을 못 뽑은 동영상 — 깨진 <img> 대신 어두운 칸 + 🎬 */
+.attach-thumb.is-noposter {
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, .14);
+  border-radius: 12px;
+  background: linear-gradient(160deg, #1a2433, #0b1018);
+  box-shadow: 0 3px 8px rgba(30, 18, 6, .22);
+}
+.attach-video-glyph {
+  font-size: 22px;
+  line-height: 1;
+  opacity: .92;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .5));
+}
 .attach-video-badge {
   position: absolute;
   left: 4px;
@@ -1845,6 +1860,107 @@ button.org-node:hover .org-go { background: rgba(126, 196, 90, .3); }
   font-size: 10px;
   line-height: 1.35;
 }
+
+/* 썸네일을 못 뽑은 동영상 — 어두운 기본 카드 (🎬 + 파일명 + 길이·용량) */
+.msg-video.is-plain {
+  background: linear-gradient(160deg, #1a2433, #0b1018);
+  line-height: 1.3;
+}
+.msg-video-card {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  cursor: pointer;
+  text-align: left;
+  background: radial-gradient(120% 120% at 18% 12%, rgba(126, 196, 90, .16), transparent 62%),
+    linear-gradient(160deg, rgba(26, 36, 51, .3), rgba(11, 16, 24, .5));
+  color: #f4efe2;
+  font-family: var(--sans);
+  -webkit-tap-highlight-color: transparent;
+}
+.msg-video-card:hover { background: rgba(26, 34, 46, .42); }
+.msg-video-card-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, .22);
+  background: rgba(8, 12, 18, .55);
+  font-size: 13px;
+  line-height: 1;
+  text-indent: 2px;
+}
+.msg-video-card-text {
+  flex: 1 1 0%;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow: hidden;
+}
+.msg-video-card-name {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.msg-video-card-meta {
+  display: block;
+  font-size: 9.5px;
+  line-height: 1.35;
+  color: rgba(244, 239, 226, .66);
+}
+.msg-video-card.is-loading { cursor: progress; opacity: .75; }
+
+/* 재생할 수 없는 형식 — 안내 + 내려받기 링크 */
+.msg-video-fail {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px 8px;
+  overflow: auto;
+  background: rgba(8, 11, 16, .93);
+  color: #f4efe2;
+  font-family: var(--sans);
+  font-size: 9.5px;
+  line-height: 1.35;
+  text-align: center;
+}
+.msg-video-fail-icon { font-size: 17px; line-height: 1; }
+.msg-video-fail-text { display: block; max-width: 100%; opacity: .82; }
+.msg-video-save {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-top: 2px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #e9b96a;
+  color: #20180c;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.4;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.msg-video-save:hover { background: #f3ca85; }
 
 
 /* 이미지 크게 보기 */
