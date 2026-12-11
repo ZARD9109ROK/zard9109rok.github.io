@@ -211,6 +211,27 @@
     exts: /\.(jpe?g|png|webp|gif|bmp|heic|heif)$/i
   };
 
+  /* ------------------------------ 채팅 동영상 첨부 ------------------------------
+     · 동영상 본문(base64)은 메시지에 넣지 않고 office/chatMedia/{mid} 에 따로 둔다.
+       RTDB 는 문자열 하나가 10MB 를 넘을 수 없고, 채팅 목록을 읽을 때마다 영상 본문까지
+       함께 내려받으면 폰에서 느리고 무료 한도(내려받기 10GB/월)도 빨리 준다.
+     · 메시지에는 포스터(썸네일)·길이·크기 같은 작은 정보만 남기고, 재생을 누를 때
+       그때 본문을 받아 <video> 에 물린다. 사진(images)은 지금처럼 메시지에 담는다.
+     · 파일 하나 6MB 까지 — base64 로 바꾸면 약 8MB 라 RTDB 문자열 한도(10MB) 안에 든다. */
+  const VID = {
+    maxBytes: 6 * 1000 * 1000,
+    maxDur: 90,
+    posterSide: 360,
+    posterQuality: 0.68,
+    types: /^video\/(mp4|webm|quicktime|m4v|x-m4v|3gpp|3gpp2|mpeg|ogg)$/i,
+    exts: /\.(mp4|m4v|mov|webm|3gp|3g2|ogv)$/i
+  };
+  /* 한 메시지에 붙이는 첨부 합계 — 동영상은 1개까지 */
+  const MAX_ATTACH = 3;
+  /* 이번 화면에서 이미 받은 영상 본문 (mid → data URL) */
+  const mediaMemo = new Map();
+  const K_MEDIA = 'pickleOffice.media.v1';
+
   function dataUrlBytes(url) {
     const i = String(url || '').indexOf(',');
     if (i < 0) return 0;
@@ -263,6 +284,172 @@
     });
   }
 
+  /* ------------------------------ 동영상 준비 ------------------------------ */
+  function formatDur(sec) {
+    const s = Math.max(0, Math.round(Number(sec) || 0));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return m + ':' + (r < 10 ? '0' : '') + r;
+  }
+  function formatBytes(n) {
+    const b = Number(n) || 0;
+    if (b >= 1000000) return (Math.round(b / 100000) / 10) + 'MB';
+    if (b >= 1000) return Math.round(b / 1000) + 'KB';
+    return b ? b + 'B' : '';
+  }
+  function mediaId() {
+    return 'v' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  }
+
+  /* 고른 동영상 파일을 열어 크기·길이를 읽고, 포스터를 뜰 장면까지 준비한다
+     (0:00 이 검은 화면인 영상이 많아 조금 들어간 장면을 쓴다) */
+  function loadVideoFile(file) {
+    return new Promise(function (resolve, reject) {
+      const url = URL.createObjectURL(file);
+      const v = document.createElement('video');
+      let settled = false;
+      v.preload = 'auto';
+      v.muted = true;
+      v.playsInline = true;
+      v.setAttribute('playsinline', '');
+      const fail = function () {
+        if (settled) return;
+        settled = true;
+        URL.revokeObjectURL(url);
+        reject(new Error('동영상을 열지 못했어요. 다른 파일을 골라 주세요.'));
+      };
+      const done = function () {
+        if (settled) return;
+        const dur = isFinite(v.duration) ? v.duration : 0;
+        const snap = {
+          el: v,
+          w: v.videoWidth || 0,
+          h: v.videoHeight || 0,
+          dur: dur
+        };
+        if (!dur) { settled = true; resolve(snap); return; }
+        let moved = false;
+        const settle = function () {
+          if (moved) return;
+          moved = true;
+          settled = true;
+          resolve(snap);
+        };
+        v.addEventListener('seeked', settle, { once: true });
+        try { v.currentTime = Math.min(0.4, dur / 3); } catch (e) { settle(); }
+        setTimeout(settle, 1500);
+      };
+      v.onloadeddata = done;
+      v.onerror = fail;
+      setTimeout(fail, 15000);
+      v.src = url;
+    });
+  }
+
+  function grabPoster(v, w, h) {
+    const long = Math.max(w || 0, h || 0) || 1;
+    const scale = Math.min(1, VID.posterSide / long);
+    const dw = Math.max(1, Math.round((w || 16) * scale));
+    const dh = Math.max(1, Math.round((h || 9) * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = dw;
+    canvas.height = dh;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return '';
+    try {
+      ctx.drawImage(v, 0, 0, dw, dh);
+      return canvas.toDataURL('image/jpeg', VID.posterQuality);
+    } catch (e) { return ''; }
+  }
+
+  function fileDataUrl(file) {
+    return new Promise(function (resolve, reject) {
+      const reader = new FileReader();
+      reader.onload = function () { resolve(String(reader.result || '')); };
+      reader.onerror = function () { reject(new Error('파일을 읽지 못했어요')); };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  /* 영상 본문 보관 — 이번 화면 메모리에 두고, 로컬 체험 모드에서는 한도가 되면 저장한다 */
+  function mediaRemember(mid, data) {
+    if (!mid || typeof data !== 'string' || !data) return;
+    mediaMemo.set(mid, data);
+    if (state.mode === 'live') return;
+    try {
+      const all = store.get(K_MEDIA, {}) || {};
+      all[mid] = data;
+      const keys = Object.keys(all);
+      while (keys.length > 3) delete all[keys.shift()];
+      localStorage.setItem(K_MEDIA, JSON.stringify(all));
+    } catch (e) { /* 저장 공간 부족 — 이번 화면에서만 재생된다 */ }
+  }
+
+  function mediaCached(mid) {
+    if (!mid) return '';
+    if (mediaMemo.has(mid)) return mediaMemo.get(mid);
+    if (state.mode === 'live') return '';
+    const all = store.get(K_MEDIA, {}) || {};
+    const hit = typeof all[mid] === 'string' ? all[mid] : '';
+    if (hit) mediaMemo.set(mid, hit);
+    return hit;
+  }
+
+  /* 재생을 누른 순간 본문을 가져온다 (실시간 모드: Firebase office/chatMedia/{mid}) */
+  function fetchVideoData(mid) {
+    const cached = mediaCached(mid);
+    if (cached) return Promise.resolve(cached);
+    if (state.mode === 'live' && fb && fb.get) {
+      return fb.get(fb.ref(fb.db, 'office/chatMedia/' + mid)).then(function (snap) {
+        const val = snap && typeof snap.val === 'function' ? snap.val() : null;
+        const data = val && typeof val.data === 'string' ? val.data : '';
+        if (data) mediaMemo.set(mid, data);
+        return data;
+      });
+    }
+    return Promise.resolve('');
+  }
+
+  /* 메시지에 남길 작은 정보만 (본문 data 는 뺀다) */
+  function videoMeta(v) {
+    const out = {
+      mid: v.mid || '',
+      mime: v.mime || 'video/mp4',
+      w: Number(v.w) || 0,
+      h: Number(v.h) || 0,
+      dur: Number(v.dur) || 0,
+      bytes: Number(v.bytes) || 0
+    };
+    if (v.poster) out.poster = v.poster;
+    return out;
+  }
+
+  function videoList(videos) {
+    return (videos || []).map(function (v) {
+      if (!v) return null;
+      if (typeof v === 'string') return { mid: '', src: v };
+      return v;
+    }).filter(Boolean);
+  }
+
+  /* 본문을 office/chatMedia/{mid} 에 올린다 (사진은 지금처럼 메시지에 담는다) */
+  function sendVideos(list) {
+    const metas = [];
+    return (list || []).reduce(function (chain, v) {
+      return chain.then(function () {
+        if (!v || !v.mid) return;
+        metas.push(videoMeta(v));
+        if (v.data) mediaRemember(v.mid, v.data);
+        if (state.mode !== 'live' || !fb || !v.data) return;
+        return fb.set(fb.ref(fb.db, 'office/chatMedia/' + v.mid), {
+          data: v.data, mime: v.mime || 'video/mp4', name: v.name || '', ts: Date.now()
+        }).catch(function () {
+          throw new Error('동영상을 올리지 못했어요. 연결과 용량을 확인해 주세요.');
+        });
+      });
+    }, Promise.resolve()).then(function () { return metas; });
+  }
+
   /* 말풍선 안 이미지 격자 — 누르면 크게 보기 */
   function imageGrid(images, extraClass) {
     const wrap = el('div', 'msg-images' + (extraClass ? ' ' + extraClass : ''));
@@ -282,76 +469,265 @@
     return wrap.childElementCount ? wrap : null;
   }
 
+  /* 말풍선 안 동영상 — 늘 포스터(썸네일)와 재생 배지로 두고,
+     재생을 누를 때 그때 본문을 받아 <video> 에 물린다 (처음부터 내려받지 않는다) */
+  function videoBlock(meta, maxW, maxH) {
+    if (!meta) return null;
+    if (!meta.mid && !meta.src) return null;
+    const w = Math.max(1, Number(meta.w) || 16);
+    const h = Math.max(1, Number(meta.h) || 9);
+    const scale = Math.min((maxW || 260) / w, (maxH || 300) / h);
+    const wrap = el('div', 'msg-video');
+    wrap.style.width = Math.max(96, Math.round(w * scale)) + 'px';
+    wrap.style.height = Math.max(72, Math.round(h * scale)) + 'px';
+
+    const v = document.createElement('video');
+    v.controls = true;
+    v.playsInline = true;
+    v.setAttribute('playsinline', '');
+    v.setAttribute('webkit-playsinline', '');
+    v.preload = 'metadata';
+    v.className = 'msg-video-el';
+    v.setAttribute('aria-label', '첨부 동영상' + (meta.dur ? ' · ' + formatDur(meta.dur) : '') + ' 재생');
+    v.addEventListener('error', function () {
+      if (!v.getAttribute('src')) return;
+      toast('이 동영상은 이 브라우저에서 재생되지 않는 형식이에요. mp4로 저장해 다시 올려 주세요.');
+    });
+
+    /* 썸네일은 <img> 로 그린다 — 본문을 물리기 전에도 항상 보이게 */
+    if (meta.poster) {
+      const thumb = el('img', 'msg-video-poster');
+      thumb.src = meta.poster;
+      thumb.alt = '첨부 동영상 썸네일';
+      thumb.setAttribute('aria-hidden', 'true');
+      wrap.appendChild(thumb);
+    } else {
+      wrap.classList.add('is-ready');
+    }
+    wrap.appendChild(v);
+
+    const play = el('button', 'msg-video-play');
+    play.type = 'button';
+    play.setAttribute('aria-label', '동영상 불러와 재생');
+    const icon = el('span', 'msg-video-play-icon', '▶');
+    icon.setAttribute('aria-hidden', 'true');
+    play.appendChild(icon);
+    if (meta.dur) play.appendChild(el('span', 'msg-video-dur', formatDur(meta.dur)));
+    play.addEventListener('click', function () {
+      if (play.disabled) return;
+      play.disabled = true;
+      play.classList.add('is-loading');
+      icon.textContent = '…';
+      const pick = meta.mid ? fetchVideoData(meta.mid) : Promise.resolve(meta.src || '');
+      pick.then(function (data) {
+        if (!data) throw new Error('empty');
+        v.src = data;
+        wrap.classList.add('is-ready');
+        play.remove();
+        const p = v.play();
+        if (p && p.catch) p.catch(function () { /* 사용자가 재생을 다시 누르면 된다 */ });
+      }).catch(function () {
+        play.disabled = false;
+        play.classList.remove('is-loading');
+        icon.textContent = '▶';
+        toast('동영상을 불러오지 못했어요. 연결을 확인한 뒤 다시 눌러 주세요.');
+      });
+    });
+    wrap.appendChild(play);
+    return wrap;
+  }
+
+  function videoGrid(videos, extraClass, maxW, maxH) {
+    const wrap = el('div', 'msg-videos' + (extraClass ? ' ' + extraClass : ''));
+    videoList(videos).forEach(function (meta) {
+      const b = videoBlock(meta, maxW, maxH);
+      if (b) wrap.appendChild(b);
+    });
+    return wrap.childElementCount ? wrap : null;
+  }
+
+  /* 사진·동영상 크게 보기 */
   let viewerReturn = null;
-  function openImageViewer(src) {
+  function openMediaViewer(kind, src) {
     const v = $('imgViewer');
     if (!v || !src) return;
-    $('imgViewerImg').src = src;
+    const im = $('imgViewerImg');
+    const vd = $('imgViewerVideo');
     viewerReturn = document.activeElement;
+    if (kind === 'video' && vd) {
+      if (im) { im.hidden = true; im.removeAttribute('src'); }
+      vd.hidden = false;
+      vd.src = src;
+      const p = vd.play();
+      if (p && p.catch) p.catch(function () { /* 자동 재생이 막히면 사용자가 누른다 */ });
+    } else if (im) {
+      if (vd) { try { vd.pause(); } catch (e) { /* 무시 */ } vd.hidden = true; vd.removeAttribute('src'); }
+      im.hidden = false;
+      im.src = src;
+    }
     v.hidden = false;
     const close = $('imgViewerClose');
     if (close && close.focus) close.focus();
   }
+  function openImageViewer(src) { openMediaViewer('image', src); }
+  function openVideoViewer(src) { openMediaViewer('video', src); }
   function closeImageViewer() {
     const v = $('imgViewer');
     if (!v || v.hidden) return;
     v.hidden = true;
-    $('imgViewerImg').removeAttribute('src');
+    const im = $('imgViewerImg');
+    const vd = $('imgViewerVideo');
+    if (im) { im.hidden = false; im.removeAttribute('src'); }
+    if (vd) {
+      try { vd.pause(); } catch (e) { /* 무시 */ }
+      vd.removeAttribute('src');
+      vd.hidden = true;
+    }
     if (viewerReturn && viewerReturn.focus) viewerReturn.focus();
     viewerReturn = null;
   }
 
-  /* 입력창 위 첨부 미리보기 한 벌 (채팅·지시가 같이 쓴다) */
+  /* 입력창 위 첨부 미리보기 한 벌 (채팅·지시가 같이 쓴다)
+     · 사진: canvas 로 줄여 data URL 로 붙인다 (기존 그대로)
+     · 동영상: 첫 장면 포스터를 뜨고 용량·길이를 확인한 뒤 data URL 한 벌로 들고 있는다 */
   function attachBox(opts) {
     const fileInput = $(opts.fileInput);
     const addBtn = $(opts.addBtn);
     const strip = $(opts.strip);
-    let files = [];
+    let items = [];          // {kind:'image', src} | {kind:'video', mid, data, mime, w, h, dur, bytes, poster, name}
     let busy = 0;
+    let busyImages = 0;
+    let busyVideos = 0;
+
+    function countKind(kind) {
+      let n = 0;
+      items.forEach(function (i) { if (i.kind === kind) n += 1; });
+      return n;
+    }
 
     function render() {
       if (!strip) return;
       strip.textContent = '';
-      strip.hidden = !files.length;
-      files.forEach(function (item, i) {
-        const cell = el('div', 'attach-thumb');
+      strip.hidden = !items.length && busy === 0;
+      items.forEach(function (item, i) {
+        const isVideo = item.kind === 'video';
+        const cell = el('div', 'attach-thumb' + (isVideo ? ' is-video' : ''));
         const im = document.createElement('img');
-        im.src = item.src;
-        im.alt = '첨부한 이미지 ' + (i + 1);
+        im.src = isVideo ? (item.poster || '') : item.src;
+        im.alt = (isVideo ? '첨부한 동영상 ' : '첨부한 사진 ') + (i + 1);
         cell.appendChild(im);
+        if (isVideo) {
+          const badge = el('span', 'attach-video-badge', '▶' + (item.dur ? ' ' + formatDur(item.dur) : ''));
+          badge.setAttribute('aria-hidden', 'true');
+          cell.appendChild(badge);
+        }
         const del = el('button', 'attach-remove', '×');
         del.type = 'button';
-        del.setAttribute('aria-label', '첨부 이미지 ' + (i + 1) + ' 삭제');
-        del.addEventListener('click', function () {
-          files.splice(i, 1);
+        del.setAttribute('aria-label', '첨부 ' + (i + 1) + ' 삭제');
+        del.addEventListener('click', function (e) {
+          e.stopPropagation();
+          items.splice(i, 1);
           render();
         });
         cell.appendChild(del);
+        cell.addEventListener('click', function () {
+          if (isVideo) openVideoViewer(item.data);
+          else openImageViewer(item.src);
+        });
         strip.appendChild(cell);
       });
+      for (let n = 0; n < busy; n += 1) {
+        const cell = el('div', 'attach-thumb is-loading', '준비 중…');
+        cell.setAttribute('aria-hidden', 'true');
+        strip.appendChild(cell);
+      }
       if (addBtn) addBtn.classList.toggle('is-busy', busy > 0);
+    }
+
+    /* 동영상 파일 → 포스터 + data URL 한 벌 */
+    function prepareVideo(file) {
+      return loadVideoFile(file).then(function (loaded) {
+        const dur = loaded.dur || 0;
+        if (dur && dur > VID.maxDur) {
+          throw new Error('동영상은 ' + VID.maxDur + '초까지 붙일 수 있어요. (고른 영상 ' + formatDur(dur) + ')');
+        }
+        const poster = grabPoster(loaded.el, loaded.w, loaded.h);
+        return fileDataUrl(file).then(function (data) {
+          return {
+            kind: 'video',
+            mid: mediaId(),
+            data: data,
+            mime: (file.type || 'video/mp4').toLowerCase(),
+            w: loaded.w,
+            h: loaded.h,
+            dur: dur,
+            bytes: file.size || dataUrlBytes(data),
+            poster: poster,
+            name: file.name || ''
+          };
+        });
+      });
     }
 
     function addFiles(picked) {
       const list = Array.prototype.slice.call(picked || []);
       if (!list.length) return;
-      const room = IMG.maxCount - (files.length + busy);
-      if (room <= 0) { toast('사진은 한 번에 ' + IMG.maxCount + '장까지 붙일 수 있어요'); return; }
-      const use = list.filter(function (f) {
-        return f && ((f.type && IMG.types.test(f.type)) || IMG.exts.test(f.name || ''));
+
+      let imgNow = countKind('image') + busyImages;
+      let vidNow = countKind('video') + busyVideos;
+      let total = items.length + busy;
+      const plan = [];
+      let skippedType = false;
+      let skippedRoom = false;
+      let tooBig = null;
+
+      list.forEach(function (f) {
+        if (!f) return;
+        const isVid = (f.type && VID.types.test(f.type)) || VID.exts.test(f.name || '');
+        const isImg = !isVid && ((f.type && IMG.types.test(f.type)) || IMG.exts.test(f.name || ''));
+        if (!isVid && !isImg) { skippedType = true; return; }
+        if (isVid) {
+          if (vidNow >= 1 || total >= MAX_ATTACH) { skippedRoom = true; return; }
+          if (f.size && f.size > VID.maxBytes) { tooBig = f; return; }
+          vidNow += 1;
+        } else {
+          if (imgNow >= IMG.maxCount || total >= MAX_ATTACH) { skippedRoom = true; return; }
+          imgNow += 1;
+        }
+        total += 1;
+        plan.push({ file: f, kind: isVid ? 'video' : 'image' });
       });
-      if (!use.length) { toast('이미지 파일만 붙일 수 있어요'); return; }
-      const trimmed = use.slice(0, room);
-      if (use.length > room) toast('사진은 한 번에 ' + IMG.maxCount + '장까지 붙일 수 있어요');
-      trimmed.forEach(function (f) {
+
+      if (skippedType) toast('사진과 동영상만 붙일 수 있어요');
+      if (tooBig) toast('동영상은 한 개 ' + formatBytes(VID.maxBytes) + '까지예요. 고른 영상은 ' + formatBytes(tooBig.size) + ' — 폰에서 길이를 줄이거나 화질을 낮춰 다시 골라 주세요.');
+      if (skippedRoom) toast('한 메시지에 사진·동영상 합쳐 ' + MAX_ATTACH + '개까지예요. (동영상은 1개)');
+
+      plan.forEach(function (p) {
+        if (p.kind === 'image') {
+          busy += 1;
+          busyImages += 1;
+          render();
+          compressPhoto(p.file).then(function (src) {
+            items.push({ kind: 'image', src: src, name: p.file.name || '' });
+          }, function () {
+            toast('사진을 읽지 못했어요: ' + (p.file.name || '이미지'));
+          }).then(function () {
+            busy -= 1;
+            busyImages -= 1;
+            render();
+          });
+          return;
+        }
         busy += 1;
+        busyVideos += 1;
         render();
-        compressPhoto(f).then(function (src) {
-          files.push({ src: src, name: f.name || '' });
-        }, function () {
-          toast('사진을 읽지 못했어요: ' + (f.name || '이미지'));
+        prepareVideo(p.file).then(function (item) {
+          items.push(item);
+        }, function (err) {
+          toast(err && err.message ? err.message : '동영상을 붙이지 못했어요');
         }).then(function () {
           busy -= 1;
+          busyVideos -= 1;
           render();
         });
       });
@@ -368,9 +744,14 @@
     }
 
     return {
-      get: function () { return files.map(function (f) { return f.src; }); },
+      get: function () {
+        return {
+          images: items.filter(function (i) { return i.kind === 'image'; }).map(function (i) { return i.src; }),
+          videos: items.filter(function (i) { return i.kind === 'video'; })
+        };
+      },
       busy: function () { return busy; },
-      clear: function () { files = []; render(); }
+      clear: function () { items = []; render(); }
     };
   }
 
@@ -597,16 +978,23 @@
     renderFeed();
   }
 
-  function pushChat(member, text, images) {
+  function pushChat(member, text, att) {
+    att = att || {};
+    const images = Array.isArray(att.images) ? att.images : [];
+    const videos = Array.isArray(att.videos) ? att.videos : [];
     const item = {
       id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
       name: member.name, glyph: member.glyph, color: member.color,
       userId: member.id, text: text || '', ts: Date.now()
     };
-    if (images && images.length) item.images = images.slice(0, IMG.maxCount);
+    if (images.length) item.images = images.slice(0, IMG.maxCount);
+    if (videos.length) {
+      item.videos = videos.slice(0, 1).map(videoMeta);
+      videos.forEach(function (v) { if (v && v.data) mediaRemember(v.mid, v.data); });
+      // 로컬 체험 모드에서도 첨부 자체는 남겨 둔다 (본문은 기기 저장 한도까지)
+    }
     if (state.mode === 'live' && fb) {
-      fb.push(fb.ref(fb.db, 'office/chat'), item).catch(function () { toast('메시지를 보내지 못했어요'); });
-      return;
+      return fb.push(fb.ref(fb.db, 'office/chat'), item).catch(function () { toast('메시지를 보내지 못했어요'); });
     }
     state.chat.push(item);
     saveLocalChat();
@@ -623,6 +1011,15 @@
     for (let i = 0; i < state.chat.length; i += 1) {
       const m = state.chat[i];
       if (m.images) { delete m.images; }
+      try {
+        localStorage.setItem(K.chat, JSON.stringify(state.chat));
+        return;
+      } catch (err) { /* 계속 줄인다 */ }
+    }
+    /* 그래도 안 되면 동영상 썸네일부터 지운다 (본문은 원래 메시지에 없다) */
+    for (let i = 0; i < state.chat.length; i += 1) {
+      const m = state.chat[i];
+      if (Array.isArray(m.videos)) m.videos.forEach(function (v) { if (v) delete v.poster; });
       try {
         localStorage.setItem(K.chat, JSON.stringify(state.chat));
         return;
@@ -723,8 +1120,27 @@
     updateSpots();
   }
 
+  /* 채팅 목록 다시 그리기 — 재생 중인 동영상이 있으면 끊지 않고 미룬다 */
+  let chatRenderPending = false;
+  function chatVideoBusy() {
+    const list = $('chatList');
+    if (!list) return false;
+    const vids = list.querySelectorAll('video');
+    for (let i = 0; i < vids.length; i += 1) {
+      if (!vids[i].paused && !vids[i].ended) return true;
+    }
+    return false;
+  }
+  function flushChatRender() {
+    if (!chatRenderPending) return;
+    if (chatVideoBusy()) return;
+    chatRenderPending = false;
+    renderChat();
+  }
+
   function renderChat(scroll) {
     const list = $('chatList');
+    if (chatVideoBusy()) { chatRenderPending = true; return; }
     const nearBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
     list.textContent = '';
     state.chat.slice(-80).forEach(function (msg) {
@@ -749,10 +1165,16 @@
       if (msg.text) body.appendChild(fillText(el('div', 'msg-text'), msg.text));
       const grid = imageGrid(imgs);
       if (grid) body.appendChild(grid);
+      const vids = videoGrid(msg.videos);
+      if (vids) body.appendChild(vids);
       li.appendChild(body);
       list.appendChild(li);
     });
     if (scroll || nearBottom) list.scrollTop = list.scrollHeight;
+    list.querySelectorAll('video').forEach(function (v) {
+      v.addEventListener('pause', flushChatRender);
+      v.addEventListener('ended', flushChatRender);
+    });
     if (!state.chat.length) {
       const empty = el('li', 'msg is-system');
       empty.appendChild(el('div', 'msg-text', '아직 대화가 없어요. 첫 인사를 남겨 보세요 👋'));
@@ -1144,6 +1566,7 @@
       fb = {
         db: db,
         ref: dbMod.ref,
+        get: dbMod.get,
         onValue: dbMod.onValue,
         push: dbMod.push,
         set: dbMod.set,
@@ -1215,7 +1638,17 @@
           name: m.name, glyph: m.glyph, color: m.color, userId: m.userId, text: m.text, ts: m.ts
         };
         if (Array.isArray(m.images) && m.images.length) item.images = m.images;
-        fb.push(fb.ref(fb.db, 'office/chat'), item).catch(function () {});
+        if (!Array.isArray(m.videos) || !m.videos.length) {
+          fb.push(fb.ref(fb.db, 'office/chat'), item).catch(function () {});
+          return;
+        }
+        item.videos = m.videos.map(videoMeta);
+        const bodies = m.videos.map(function (v) {
+          return { mid: v.mid, mime: v.mime, data: mediaCached(v.mid) };
+        }).filter(function (v) { return v.data; });
+        sendVideos(bodies).catch(function () {}).then(function () {
+          fb.push(fb.ref(fb.db, 'office/chat'), item).catch(function () {});
+        });
       });
       myBoard.forEach(function (m) {
         fb.push(fb.ref(fb.db, 'office/board'), {
@@ -1341,6 +1774,7 @@
 
   let assistTarget = 'chief';
   let assistBusy = false;
+  let chatSending = false;
   let assistMirrorSince = Date.now();
 
   function assistTargetOf(memberId) {
@@ -1461,6 +1895,8 @@
     }
     const grid = imageGrid(msg.images, 'a-images');
     if (grid) body.appendChild(grid);
+    const vids = videoGrid(msg.videos, 'a-videos', 210, 240);
+    if (vids) body.appendChild(vids);
     li.appendChild(body);
     return li;
   }
@@ -1500,25 +1936,30 @@
     if (!ASSIST) return;
     const input = $('assistInput');
     const text = input.value.trim();
-    const images = assistAttach ? assistAttach.get() : [];
-    if (!text && !images.length) return;
-    if (assistAttach && assistAttach.busy()) { toast('사진을 준비하는 중이에요'); return; }
+    const att = assistAttach ? assistAttach.get() : { images: [], videos: [] };
+    if (!text && !att.images.length && !att.videos.length) return;
+    if (assistAttach && assistAttach.busy()) { toast('첨부를 준비하는 중이에요'); return; }
     if (assistBusy) { toast('답을 기다리는 중이에요'); return; }
     input.value = '';
     input.style.height = '';
-    const node = assistNode(assistTarget);
-    ASSIST.appendThread(assistTarget, { role: 'user', text: text, images: images, ts: Date.now() });
+    const target = assistTarget;
+    const node = assistNode(target);
+    /* 대화 기록에는 작은 정보만 남긴다 (영상 본문은 담지 않는다 — 저장 공간) */
+    ASSIST.appendThread(target, {
+      role: 'user', text: text, images: att.images, videos: att.videos.map(videoMeta), ts: Date.now()
+    });
     if (assistAttach) assistAttach.clear();
     renderAssist();
 
-    if (assistTarget === 'chief' || !ASSIST.hasKey(node.provider)) {
-      sendViaOffice(assistTarget, text, images);
+    if (target === 'chief' || !ASSIST.hasKey(node.provider)) {
+      sendViaOffice(target, text, att);
       return;
     }
-    askPart(node, text, images);
+    askPart(node, text, att);
   }
 
-  function askPart(node, text, images) {
+  function askPart(node, text, att) {
+    att = att || { images: [], videos: [] };
     const list = $('assistList');
     const button = $('assistForm') ? $('assistForm').querySelector('button[type="submit"]') : null;
     assistBusy = true;
@@ -1533,11 +1974,14 @@
     const head = el('div', 'a-head');
     head.appendChild(el('strong', null, node.name));
     body.appendChild(head);
-    body.appendChild(el('div', 'a-text', node.name + ' 파트가 확인하는 중…'));
+    const waitLine = att.videos.length
+      ? node.name + ' 파트가 첨부한 동영상을 보는 중…'
+      : node.name + ' 파트가 확인하는 중…';
+    body.appendChild(el('div', 'a-text', waitLine));
     wait.appendChild(body);
     if (list) { list.appendChild(wait); list.scrollTop = list.scrollHeight; }
 
-    ASSIST.ask(node.provider, text, { images: images }).then(function (res) {
+    ASSIST.ask(node.provider, text, { images: att.images, videos: att.videos }).then(function (res) {
       ASSIST.appendThread(node.id, { role: 'assistant', text: res.text, ts: Date.now(), model: res.model });
       speakOnStage(node.id, res.text);
     }, function (err) {
@@ -1555,7 +1999,8 @@
     });
   }
 
-  function sendViaOffice(target, text, images) {
+  function sendViaOffice(target, text, att) {
+    att = att || { images: [], videos: [] };
     if (state.mode !== 'live' || !fb) {
       ASSIST.appendThread(target, {
         role: 'note',
@@ -1567,22 +2012,37 @@
     }
     const me = state.meId ? state.members.get(state.meId) : null;
     if (!me) { openJoin(); return; }
-    const payload = {
-      name: me.name, glyph: me.glyph, color: me.color, userId: me.id,
-      to: target, text: ASSIST.prefixFor(target) + text, ts: Date.now()
+
+    const pushMessage = function (metas) {
+      const payload = {
+        name: me.name, glyph: me.glyph, color: me.color, userId: me.id,
+        to: target, text: ASSIST.prefixFor(target) + text, ts: Date.now()
+      };
+      if (att.images && att.images.length) payload.images = att.images.slice(0, IMG.maxCount);
+      if (metas && metas.length) payload.videos = metas;
+      return fb.push(fb.ref(fb.db, 'office/chat'), payload);
     };
-    if (images && images.length) payload.images = images.slice(0, IMG.maxCount);
-    fb.push(fb.ref(fb.db, 'office/chat'), payload).catch(function () {
-      toast('전달하지 못했어요. 연결을 확인해 주세요.');
+
+    const started = (att.videos && att.videos.length) ? sendVideos(att.videos) : Promise.resolve([]);
+    if (att.videos && att.videos.length) toast('동영상을 올리는 중이에요…');
+    started.then(pushMessage).then(function () {
+      const actor = state.actors.get(me.id);
+      if (actor) setBubble(actor, shortText(text || '동영상을 보냈어요'));
+      ASSIST.appendThread(target, {
+        role: 'note',
+        text: '실장에게 전달했어요. 답은 채팅 탭에 올라옵니다(10분 주기 확인).',
+        ts: Date.now()
+      });
+      renderAssist();
+    }, function (err) {
+      ASSIST.appendThread(target, {
+        role: 'note',
+        tone: 'error',
+        text: (err && err.message ? err.message : '전달하지 못했어요. 연결을 확인해 주세요.'),
+        ts: Date.now()
+      });
+      renderAssist();
     });
-    const actor = state.actors.get(state.meId);
-    if (actor) setBubble(actor, shortText(text || '사진을 보냈어요'));
-    ASSIST.appendThread(target, {
-      role: 'note',
-      text: '실장에게 전달했어요. 답은 채팅 탭에 올라옵니다(10분 주기 확인).',
-      ts: Date.now()
-    });
-    renderAssist();
   }
 
   /* 실장이 채팅에 남긴 새 답을 지시 탭에도 옮겨 적는다 */
@@ -1706,19 +2166,45 @@
 
     $('chatForm').addEventListener('submit', function (e) {
       e.preventDefault();
+      if (chatSending) return;
       const input = $('chatInput');
       const text = input.value.trim();
-      const images = chatAttach ? chatAttach.get() : [];
-      if (!text && !images.length) return;
-      if (chatAttach && chatAttach.busy()) { toast('사진을 준비하는 중이에요'); return; }
+      const att = chatAttach ? chatAttach.get() : { images: [], videos: [] };
+      if (!text && !att.images.length && !att.videos.length) return;
+      if (chatAttach && chatAttach.busy()) { toast('첨부를 준비하는 중이에요'); return; }
       if (!state.joined) { openJoin(); return; }
       const me = state.members.get(state.meId);
       if (!me) return;
-      pushChat(me, text, images);
-      input.value = '';
-      if (chatAttach) chatAttach.clear();
+
+      const form = $('chatForm');
+      const sendBtn = form ? form.querySelector('button[type="submit"]') : null;
+      const finish = function () {
+        chatSending = false;
+        if (sendBtn) sendBtn.disabled = false;
+      };
       const a = state.actors.get(me.id);
-      if (a) setBubble(a, shortText(text || '사진을 보냈어요'));
+      if (a) setBubble(a, shortText(text || (att.videos.length ? '동영상을 보냈어요' : '사진을 보냈어요')));
+
+      if (!att.videos.length) {
+        const sent = pushChat(me, text, att);
+        input.value = '';
+        if (chatAttach) chatAttach.clear();
+        Promise.resolve(sent).then(finish, finish);
+        return;
+      }
+
+      /* 동영상은 본문을 office/chatMedia 에 먼저 올리고 나서 메시지를 남긴다 */
+      chatSending = true;
+      if (sendBtn) sendBtn.disabled = true;
+      toast('동영상을 올리는 중이에요…');
+      sendVideos(att.videos).then(function (metas) {
+        const sent = pushChat(me, text, { images: att.images, videos: metas });
+        input.value = '';
+        if (chatAttach) chatAttach.clear();
+        return Promise.resolve(sent);
+      }, function (err) {
+        toast(err && err.message ? err.message : '동영상을 올리지 못했어요');
+      }).then(finish, finish);
     });
 
     $('boardForm').addEventListener('submit', function (e) {

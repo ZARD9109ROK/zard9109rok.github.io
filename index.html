@@ -23,7 +23,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preload" as="image" href="office-bg.webp?v=20261129a" type="image/webp">
-<link rel="stylesheet" href="style.css?v=20261208b">
+<link rel="stylesheet" href="style.css?v=20261211a">
 <!-- 대표 전용 PIN 잠금: 인증 전에는 본문을 아예 그리지 않는다 -->
 <style id="pinLockStyle">html.pin-locked{overflow:hidden;background:#0b1018}html.pin-locked body>*:not(#pinGate){visibility:hidden!important}</style>
 <script>
@@ -132,10 +132,10 @@ else document.documentElement.classList.add('pin-locked');}catch(e){document.doc
     <!-- 채팅 -->
     <section class="tab-panel is-active" id="panel-chat" role="tabpanel" aria-label="채팅">
       <ul class="chat-list" id="chatList"></ul>
-      <div class="attach-strip" id="chatAttachStrip" aria-label="첨부한 이미지" hidden></div>
+      <div class="attach-strip" id="chatAttachStrip" aria-label="첨부한 사진·동영상" hidden></div>
       <form class="composer" id="chatForm" autocomplete="off">
-        <input type="file" id="chatFiles" accept="image/*" multiple hidden>
-        <button class="btn btn-attach" id="chatAttach" type="button" aria-label="이미지 첨부" title="이미지 첨부"><span aria-hidden="true">＋</span></button>
+        <input type="file" id="chatFiles" accept="image/*,video/*" multiple hidden>
+        <button class="btn btn-attach" id="chatAttach" type="button" aria-label="사진·동영상 첨부" title="사진·동영상 첨부"><span aria-hidden="true">＋</span></button>
         <label class="sr-only" for="chatInput">메시지</label>
         <input id="chatInput" type="text" maxlength="200" placeholder="함께 이야기해요…">
         <button class="btn btn-primary" type="submit" aria-label="메시지 보내기">↑</button>
@@ -149,10 +149,10 @@ else document.documentElement.classList.add('pin-locked');}catch(e){document.doc
         <p class="assist-status" id="assistStatus"></p>
       </div>
       <ul class="assist-list" id="assistList"></ul>
-      <div class="attach-strip" id="assistAttachStrip" aria-label="첨부한 이미지" hidden></div>
+      <div class="attach-strip" id="assistAttachStrip" aria-label="첨부한 사진·동영상" hidden></div>
       <form class="composer assist-composer" id="assistForm" autocomplete="off">
-        <input type="file" id="assistFiles" accept="image/*" multiple hidden>
-        <button class="btn btn-attach" id="assistAttach" type="button" aria-label="이미지 첨부" title="이미지 첨부"><span aria-hidden="true">＋</span></button>
+        <input type="file" id="assistFiles" accept="image/*,video/*" multiple hidden>
+        <button class="btn btn-attach" id="assistAttach" type="button" aria-label="사진·동영상 첨부" title="사진·동영상 첨부"><span aria-hidden="true">＋</span></button>
         <label class="sr-only" for="assistInput">지시 내용</label>
         <textarea id="assistInput" rows="1" maxlength="600" placeholder="지시할 내용을 적어 주세요…"></textarea>
         <button class="btn btn-primary" type="submit" aria-label="지시 보내기">↑</button>
@@ -271,16 +271,17 @@ else document.documentElement.classList.add('pin-locked');}catch(e){document.doc
   </div>
 </div>
 
-<!-- ─────────────── 이미지 크게 보기 ─────────────── -->
-<div class="img-viewer" id="imgViewer" role="dialog" aria-modal="true" aria-label="이미지 크게 보기" hidden>
+<!-- ─────────────── 첨부 크게 보기 (사진·동영상) ─────────────── -->
+<div class="img-viewer" id="imgViewer" role="dialog" aria-modal="true" aria-label="첨부한 사진·동영상 크게 보기" hidden>
   <button class="img-viewer-close" id="imgViewerClose" type="button" aria-label="닫기">✕</button>
   <img id="imgViewerImg" alt="첨부한 이미지 크게 보기">
+  <video id="imgViewerVideo" controls playsinline preload="metadata" aria-label="첨부한 동영상 재생" hidden></video>
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
 <script src="firebase-config.js"></script>
-<script src="assistants.js?v=20261207a"></script>
-<script src="app.js?v=20261208b"></script>
+<script src="assistants.js?v=20261211a"></script>
+<script src="app.js?v=20261211a"></script>
 </body>
 </html>

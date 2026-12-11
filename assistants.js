@@ -127,9 +127,15 @@
       if (threads[id] && threads[id].length > 40) threads[id] = threads[id].slice(-40);
     });
     if (lsSet(K.thread, JSON.stringify(threads))) return;
-    // 사진이 쌓여 저장 공간이 부족하면 오래된 메시지의 사진부터 지우고 다시 시도한다
+    // 사진이 쌓여 저장 공간이 부족하면 오래된 메시지의 사진·영상 썸네일부터 지우고 다시 시도한다
     ['chief', 'gemini', 'grok'].forEach(function (id) {
-      (threads[id] || []).forEach(function (m) { if (m && m.images) delete m.images; });
+      (threads[id] || []).forEach(function (m) {
+        if (!m) return;
+        if (m.images) delete m.images;
+        if (Array.isArray(m.videos)) {
+          m.videos.forEach(function (v) { if (v && v.poster) delete v.poster; });
+        }
+      });
     });
     lsSet(K.thread, JSON.stringify(threads));
   }
@@ -203,11 +209,43 @@
     return out.slice(0, 3);
   }
 
-  function callGemini(model, key, text, maxTokens, system, signal, images) {
+  /* 첨부한 동영상 → Gemini inline_data 파트 (한 번에 하나)
+     Gemini 는 inline_data 로 mp4·mov·webm 등 영상을 직접 볼 수 있다. */
+  function inlineVideoParts(videos) {
+    var out = [];
+    (videos || []).forEach(function (v) {
+      if (!v) return;
+      var mime = 'video/mp4';
+      var data = '';
+      if (typeof v === 'string') {
+        var m = /^data:([a-z0-9.+-]+\/[a-z0-9.+-]+);base64,(.+)$/i.exec(v);
+        if (m) { mime = m[1].toLowerCase(); data = m[2]; }
+      } else {
+        mime = String(v.mime || 'video/mp4').toLowerCase();
+        var mm = /^data:([^;]+);base64,(.+)$/i.exec(String(v.data || ''));
+        if (mm) { mime = mm[1].toLowerCase(); data = mm[2]; }
+      }
+      if (mime === 'video/quicktime') mime = 'video/mov';
+      if (mime === 'video/x-m4v' || mime === 'video/m4v') mime = 'video/mp4';
+      if (!data) return;
+      out.push({ inline_data: { mime_type: mime, data: data } });
+    });
+    return out.slice(0, 1);
+  }
+
+  function geminiPrompt(text, images, videos) {
+    if (text) return text;
+    if (videos && videos.length && images && images.length) return '첨부한 사진과 동영상을 보고 알려 주세요.';
+    if (videos && videos.length) return '첨부한 동영상을 보고 알려 주세요.';
+    return '첨부한 사진을 보고 알려 주세요.';
+  }
+
+  function geminiRequest(model, key, text, maxTokens, system, signal, images, videos) {
     var url = 'https://generativelanguage.googleapis.com/v1beta/models/' +
       encodeURIComponent(model) + ':generateContent';
-    var userParts = [{ text: text || '첨부한 사진을 보고 알려 주세요.' }];
+    var userParts = [{ text: geminiPrompt(text, images, videos) }];
     inlineImageParts(images).forEach(function (p) { userParts.push(p); });
+    inlineVideoParts(videos).forEach(function (p) { userParts.push(p); });
     var body = {
       systemInstruction: { parts: [{ text: system }] },
       contents: [{ role: 'user', parts: userParts }],
@@ -236,11 +274,31 @@
     });
   }
 
-  function callGroq(model, key, text, maxTokens, system, signal, images) {
+  function callGemini(model, key, text, maxTokens, system, signal, images, videos) {
+    return geminiRequest(model, key, text, maxTokens, system, signal, images, videos).catch(function (err) {
+      /* 영상이 너무 크거나 형식이 맞지 않아 거절당하면, 사진·글만으로 한 번 더 시도한다.
+         (이때는 답에 영상은 보지 못했다고 밝히도록 알려 준다) */
+      var tooBig = err && (err.status === 400 || err.status === 413 || err.status === 500);
+      if (videos && videos.length && tooBig) {
+        var note = '\n\n[방금 첨부한 동영상은 용량·형식 문제로 함께 전하지 못했습니다. 영상 내용은 확인하지 못했다는 점을 답에 짧게 밝혀 주세요.]';
+        return geminiRequest(model, key, String(text || '') + note, maxTokens, system, signal, images, []).then(function (res) {
+          res.note = 'video-skipped';
+          return res;
+        });
+      }
+      throw err;
+    });
+  }
+
+  function callGroq(model, key, text, maxTokens, system, signal, images, videos) {
     var note = '';
     if (images && images.length) {
       note = '[사진 ' + images.length + '장이 함께 첨부되었습니다. 이 모델은 이미지를 직접 볼 수 없으니, ' +
         '사진 내용은 확인하지 못한다는 점을 자연스럽게 알리고 글로 답할 수 있는 부분만 답해 주세요.]';
+    }
+    if (videos && videos.length) {
+      note += (note ? ' ' : '') + '[동영상 ' + videos.length + '개도 첨부되었지만 이 모델은 동영상을 볼 수 없으니, ' +
+        '영상은 확인하지 못한다는 점을 짧게 알려 주세요.]';
     }
     var userText = text ? (text + (note ? '\n\n' + note : '')) : note;
     var body = {
@@ -280,12 +338,13 @@
     var maxTokens = opts.maxTokens || 1400;
     var started = Date.now();
     var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
-    var timer = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) { /* 무시 */ } }, 60000) : null;
+    var limitMs = (opts.videos && opts.videos.length) ? 90000 : 60000;
+    var timer = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) { /* 무시 */ } }, limitMs) : null;
     var signal = ctrl ? ctrl.signal : undefined;
 
     var run = provider === 'gemini'
-      ? callGemini(model, key, text, maxTokens, p.system, signal, opts.images)
-      : callGroq(model, key, text, maxTokens, p.system, signal, opts.images);
+      ? callGemini(model, key, text, maxTokens, p.system, signal, opts.images, opts.videos)
+      : callGroq(model, key, text, maxTokens, p.system, signal, opts.images, opts.videos);
 
     return run.then(function (res) {
       if (timer) clearTimeout(timer);
