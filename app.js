@@ -101,7 +101,7 @@
   };
   /* 기본 프로필은 대표실의 대표님 */
   const CEO_PROFILE = { name: '종원 대표', glyph: 'ㄷ', color: '#e9b96a', room: 'ceo' };
-  /* 실장 아래 두 파트 — 화면에 늘 있는 자리다 */
+  /* 실장 아래 제미나이·그록 파트 — 화면에 늘 있는 자리다 (퍼니는 PARTNER 로 따로 선다) */
   const PARTS = [
     { id: 'part-gemini', assist: 'gemini', name: '제미나이', glyph: 'ㅈ', color: '#8fbfe8', room: 'work', status: '작업 중', message: '문서·코드 파트', role: '파트 1' },
     { id: 'part-grok', assist: 'grok', name: '그록', glyph: 'ㄱ', color: '#f0b95a', room: 'work', status: '작업 중', message: '정리·요약 파트', role: '파트 2' }
@@ -1097,7 +1097,7 @@
     if (id === state.meId) { openJoin(); return; }
     const a = state.actors.get(id);
     if (a) setBubble(a, m.message || (STATUS_ICON[m.status] + ' ' + m.status));
-    /* 실장·두 파트를 누르면 그 대상에게 지시하는 탭이 열린다 */
+    /* 실장·세 파트를 누르면 그 대상에게 지시하는 탭이 열린다 */
     const target = assistTargetOf(id);
     if (target) { openAssist(target); return; }
     toast(m.name + ' · ' + roomName(m.room) + ' · ' + m.status);
@@ -1767,7 +1767,7 @@
     const myBoard = state.board.filter(function (m) { return m.userId === state.meId; });
 
     // 로컬에 쌓인 대화·게시판 기록은 비운다.
-    // 실장(파니)과 두 파트는 조직 구성원이라 화면에서 지우지 않는다.
+    // 실장(파니)과 세 파트는 조직 구성원이라 화면에서 지우지 않는다.
     state.chat = [];
     state.board = [];
     state.feed = [];
