@@ -30,7 +30,7 @@
     },
     chief: {
       id: 'chief', name: '파니', role: '총괄 실장', glyph: 'ㅍ', color: '#7ec45a',
-      duty: '지시를 받아 세 파트에 나눕니다',
+      duty: '지시를 세 파트에 나눕니다',
       route: 'office'
     },
     parts: [
