@@ -23,7 +23,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preload" as="image" href="office-bg.webp?v=20261129a" type="image/webp">
-<link rel="stylesheet" href="style.css?v=20261211b">
+<link rel="stylesheet" href="style.css?v=20261215a">
 <!-- 대표 전용 PIN 잠금: 인증 전에는 본문을 아예 그리지 않는다 -->
 <style id="pinLockStyle">html.pin-locked{overflow:hidden;background:#0b1018}html.pin-locked body>*:not(#pinGate){visibility:hidden!important}</style>
 <script>
@@ -64,7 +64,7 @@ else document.documentElement.classList.add('pin-locked');}catch(e){document.doc
     <div class="org-head">
       <div class="org-head-text">
         <h2 id="orgTitle">비서실 조직</h2>
-        <p>실장 파니가 지시를 나누고, 아래 두 파트가 맡아 처리합니다</p>
+        <p id="orgSub">실장 파니가 지시를 나누고, 제미나이·그록 파트와 영업 퍼니가 맡아 처리합니다</p>
       </div>
       <button class="btn btn-ghost org-key-btn" id="btnKeys" type="button">🔑 API 키 설정</button>
     </div>
@@ -281,7 +281,7 @@ else document.documentElement.classList.add('pin-locked');}catch(e){document.doc
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
 <script src="firebase-config.js"></script>
-<script src="assistants.js?v=20261211a"></script>
-<script src="app.js?v=20261211b"></script>
+<script src="assistants.js?v=20261215a"></script>
+<script src="app.js?v=20261215a"></script>
 </body>
 </html>

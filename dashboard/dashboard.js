@@ -147,11 +147,18 @@
   var askTarget = 'chief';
   var askBusy = false;
   var chiefPendingSince = 0;
+  var pendingFrom = 'host';
 
   function askNode(id) {
     if (!ASSIST) return null;
     if (id === 'chief') return ASSIST.ORG.chief;
     return ASSIST.ORG.parts.filter(function (p) { return p.id === id; })[0] || ASSIST.ORG.chief;
+  }
+
+  /* 지시 대상 — 실장 + 각 파트(제미나이·그록·퍼니) */
+  function isAskTarget(id) {
+    if (id === 'chief') return true;
+    return !!ASSIST && ASSIST.ORG.parts.some(function (p) { return p.id === id; });
   }
 
   function reply(status, text, isBad) {
@@ -168,7 +175,9 @@
     if (!sub) return;
     if (askTarget === 'chief') {
       sub.textContent = '실장에게 보내면 채팅으로 전달되고, 10분 주기로 답이 올라옵니다';
-    } else if (ASSIST.hasKey(node.provider)) {
+    } else if (node && node.route === 'peoni') {
+      sub.textContent = '오피스 채팅으로 전달 · 부계정(@peoni1) 피클 퍼니가 확인해 답합니다';
+    } else if (node && ASSIST.hasKey(node.provider)) {
       sub.textContent = node.name + ' 파트에 브라우저에서 바로 물어봅니다 · ' + ASSIST.getModel(node.provider);
     } else {
       sub.textContent = node.name + ' 파트 키가 없어 실장에게 전달합니다 (🔑 API 키로 바로 호출)';
@@ -176,7 +185,7 @@
   }
 
   function selectAsk(id) {
-    askTarget = (id === 'gemini' || id === 'grok') ? id : 'chief';
+    askTarget = isAskTarget(id) ? id : 'chief';
     Array.prototype.forEach.call(document.querySelectorAll('.ask-targets .assist-chip'), function (b) {
       var on = b.dataset.target === askTarget;
       b.classList.toggle('is-active', on);
@@ -221,7 +230,10 @@
     };
     fb.push(fb.ref(db, 'office/chat'), payload).then(function () {
       chiefPendingSince = payload.ts;
-      reply('', '실장에게 전달했어요. 답이 오면 여기와 오피스 채팅에 올라옵니다(10분 주기 확인).');
+      pendingFrom = target === 'peoni' ? 'peoni' : 'host';
+      reply('', target === 'peoni'
+        ? '퍼니에게 전달했어요. 답이 오면 여기와 오피스 채팅에 올라옵니다(부계정 확인).'
+        : '실장에게 전달했어요. 답이 오면 여기와 오피스 채팅에 올라옵니다(10분 주기 확인).');
     }, function (err) {
       console.warn('[대시보드] 지시 전달 실패:', err);
       reply('bad', '전달하지 못했어요. 연결을 확인해 주세요.', true);
@@ -237,7 +249,7 @@
     if (askBusy) return;
     var node = askNode(askTarget);
 
-    if (askTarget === 'chief' || !ASSIST.hasKey(node.provider)) {
+    if (askTarget === 'chief' || !node || !node.provider || !ASSIST.hasKey(node.provider)) {
       input.value = '';
       sendAskToOffice(askTarget, text);
       return;
@@ -264,13 +276,13 @@
     Object.keys(chatVal || {}).forEach(function (k) {
       var m = chatVal[k];
       if (!m || typeof m !== 'object') return;
-      if (m.userId !== 'host') return;
+      if (m.userId !== pendingFrom) return;
       if (!(m.ts > chiefPendingSince)) return;
       if (!latest || m.ts > latest.ts) latest = m;
     });
     if (!latest) return;
     chiefPendingSince = 0;
-    reply('ok', '파니 실장 · ' + latest.text);
+    reply('ok', (pendingFrom === 'peoni' ? '퍼니 · ' : '파니 실장 · ') + latest.text);
   }
 
   /* ------------------------------ KPI 계산 ------------------------------ */

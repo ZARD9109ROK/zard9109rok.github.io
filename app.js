@@ -93,7 +93,7 @@
     tab: 'chat'
   };
 
-  /* ── 비서실 조직: 대표(동양용 청룡) → 총괄 실장 파니 → 두 파트(제미나이·그록) ──
+  /* ── 비서실 조직: 대표(동양용 청룡) → 총괄 실장 파니 → 제미나이·그록 파트 + 영업 퍼니 ──
      파니의 id 는 'host' 로 둔다. 10분 주기 채팅 스케줄러가 이 id 로 답글을 올리기 때문이다. */
   const HOST = {
     id: 'host', name: '파니', glyph: 'ㅍ', color: '#7ec45a',
@@ -108,7 +108,14 @@
   ];
   /* 로컬 시뮬레이션에서도 같은 두 파트가 움직인다 */
   const BOTS = PARTS;
-  const STAFF_IDS = ['host', 'part-gemini', 'part-grok'];
+  /* 파트 3 · 영업 퍼니 — 대표님 부계정(@peoni1)의 피클.
+     다른 계정의 피클이라 API 키로 부르지 않고, 지시는 오피스 채팅으로 보내 퍼니가 직접 확인한다.
+     그래서 시뮬레이션(BOTS)에는 넣지 않는다 — 퍼니 이름으로 말을 지어내지 않는다. */
+  const PARTNER = {
+    id: 'part-peoni', assist: 'peoni', name: '퍼니', glyph: '푸', color: '#b487e8',
+    room: 'work', status: '작업 중', message: '영업·대외 파트', role: '파트 3'
+  };
+  const STAFF_IDS = ['host', 'part-gemini', 'part-grok', 'part-peoni'];
   function isStaff(id) { return STAFF_IDS.indexOf(id) >= 0; }
 
   /* ------------------------------ DOM ------------------------------ */
@@ -1589,9 +1596,9 @@
     '이번 주 금요일 오후는 조용히 집중하는 시간으로 비워 둘게요.'
   ];
   const HOST_LINES = [
-    '지시는 제미나이·그록 두 파트에 나눠 맡길게요.',
+    '지시는 제미나이·그록 두 파트와 영업 퍼니에게 나눠 맡길게요.',
     '필요한 일은 지시 탭에 남겨 주세요.',
-    '두 파트 모두 대기 중입니다.',
+    '세 파트 모두 대기 중입니다.',
     '잠깐 쉬어 가도 괜찮아요 ☕'
   ];
 
@@ -1900,21 +1907,25 @@
     }
   }
 
-  /* ------------------------------ 지시 (실장·두 파트) ------------------------------
+  /* ------------------------------ 지시 (실장·세 파트) ------------------------------
      · 파니(실장): office/chat 으로 보내면 10분 주기 스케줄러가 답한다.
      · 제미나이·그록 파트: 브라우저에 키가 있으면 그 자리에서 API 를 직접 부른다.
-       키가 없으면 같은 방식으로 실장에게 넘긴다. */
+       키가 없으면 같은 방식으로 실장에게 넘긴다.
+     · 퍼니(파트 3 · 영업): 대표님 부계정(@peoni1)의 피클이라 키가 없다. 지시는 오피스 채팅으로
+       보내고, 부계정에서 퍼니가 직접 확인해 답한다. */
   const ASSIST = window.PickleAssist || null;
   const ART = ASSIST ? ASSIST.ORG : null;
   const ASSIST_HINT = {
-    chief: '실장 파니에게 지시하면 두 파트에 나눠 맡기고 결과를 모아 답합니다.',
+    chief: '실장 파니에게 지시하면 세 파트에 나눠 맡기고 결과를 모아 답합니다.',
     gemini: '문서·자료 분석, 긴 글 요약, 코드 작성은 제미나이 파트가 맡습니다.',
-    grok: '초고속 정리·요약, 음성 전사문 다듬기는 그록 파트가 맡습니다.'
+    grok: '초고속 정리·요약, 음성 전사문 다듬기는 그록 파트가 맡습니다.',
+    peoni: '퍼니는 대표님 부계정(@peoni1)의 피클입니다. 남긴 지시는 오피스 채팅으로 가고, 부계정에서 확인해 답합니다.'
   };
   const ASSIST_QUICK = {
     chief: ['오늘 챙길 일만 짧게 정리해 줘', '이번 주 일정에서 놓친 게 있는지 봐 줘'],
     gemini: ['긴 글 3줄로 요약해 줘', '이 코드에서 문제 될 부분만 짚어 줘'],
-    grok: ['방금 한 이야기 핵심 3줄로 정리해 줘', '이 문장 더 짧게 다듬어 줘']
+    grok: ['방금 한 이야기 핵심 3줄로 정리해 줘', '이 문장 더 짧게 다듬어 줘'],
+    peoni: ['이번 주 영업 연락할 곳 정리해 줘', '새 거래처에 보낼 첫 연락 문구 다듬어 줘']
   };
 
   let assistTarget = 'chief';
@@ -1926,6 +1937,7 @@
     if (memberId === 'host') return 'chief';
     if (memberId === 'part-gemini') return 'gemini';
     if (memberId === 'part-grok') return 'grok';
+    if (memberId === 'part-peoni') return 'peoni';
     return null;
   }
 
@@ -1960,7 +1972,7 @@
   }
 
   function selectAssist(target) {
-    assistTarget = (target === 'gemini' || target === 'grok') ? target : 'chief';
+    assistTarget = (target === 'chief' || (ASSIST && ASSIST.isTarget(target))) ? target : 'chief';
     renderAssistPanel();
   }
 
@@ -1996,7 +2008,9 @@
     if (assistTarget === 'chief') {
       text = '채팅으로 실장에게 전달 · 답은 10분 주기 확인 뒤 채팅에 올라옵니다.';
       showKey = true;
-    } else if (ASSIST.hasKey(node.provider)) {
+    } else if (node && node.route === 'peoni') {
+      text = '오피스 채팅으로 전달 · 부계정(@peoni1) 피클 퍼니가 확인하고 답합니다.';
+    } else if (node && ASSIST.hasKey(node.provider)) {
       text = '브라우저에서 바로 호출 · ' + ASSIST.getModel(node.provider);
       showKey = true;
     } else {
@@ -2098,7 +2112,7 @@
     if (assistAttach) assistAttach.clear();
     renderAssist();
 
-    if (target === 'chief' || !ASSIST.hasKey(node.provider)) {
+    if (target === 'chief' || !node || !node.provider || !ASSIST.hasKey(node.provider)) {
       sendViaOffice(target, text, att);
       return;
     }
@@ -2149,9 +2163,12 @@
   function sendViaOffice(target, text, att) {
     att = att || { images: [], videos: [] };
     if (state.mode !== 'live' || !fb) {
+      const offlineNode = assistNode(target);
       ASSIST.appendThread(target, {
         role: 'note',
-        text: '지금은 실시간 연결 전이라 실장에게 전달하지 못했어요. 연결되면 다시 보내 주세요. (또는 🔑 API 키를 넣으면 파트에 바로 물어볼 수 있어요.)',
+        text: (offlineNode && offlineNode.route === 'peoni')
+          ? '지금은 실시간 연결 전이라 퍼니에게 전달하지 못했어요. 연결되면 다시 보내 주세요.'
+          : '지금은 실시간 연결 전이라 실장에게 전달하지 못했어요. 연결되면 다시 보내 주세요. (또는 🔑 API 키를 넣으면 파트에 바로 물어볼 수 있어요.)',
         ts: Date.now()
       });
       renderAssist();
@@ -2175,9 +2192,12 @@
     started.then(pushMessage).then(function () {
       const actor = state.actors.get(me.id);
       if (actor) setBubble(actor, shortText(text || '동영상을 보냈어요'));
+      const node = assistNode(target);
       ASSIST.appendThread(target, {
         role: 'note',
-        text: '실장에게 전달했어요. 답은 채팅 탭에 올라옵니다(10분 주기 확인).',
+        text: (node && node.route === 'peoni')
+          ? '퍼니에게 전달했어요. 대표님 부계정(@peoni1)의 피클이 오피스 채팅에서 확인하면 답이 올라옵니다.'
+          : '실장에게 전달했어요. 답은 채팅 탭에 올라옵니다(10분 주기 확인).',
         ts: Date.now()
       });
       renderAssist();
@@ -2192,30 +2212,35 @@
     });
   }
 
-  /* 실장이 채팅에 남긴 새 답을 지시 탭에도 옮겨 적는다 */
+  /* 실장이 채팅에 남긴 새 답을 지시 탭에도 옮겨 적는다
+     퍼니는 부계정에서 오피스 채팅으로 답하므로 `userId: "peoni"` 로 올린 말을 퍼니 대화에 담는다 */
   function mirrorChiefReply() {
     if (!ASSIST) return;
-    const fromHost = state.chat.filter(function (m) {
-      return m.userId === 'host' && (m.ts || 0) > assistMirrorSince;
-    });
-    if (!fromHost.length) return;
-    let added = false;
-    fromHost.forEach(function (m) {
-      if (ASSIST.hasThreadMessage('chief', m.id)) return;
-      ASSIST.appendThread('chief', {
-        id: m.id, role: 'assistant', via: 'office', text: m.text || '', ts: m.ts || Date.now()
+    const peerTargets = [{ userId: 'host', target: 'chief', actorId: 'host' }, { userId: 'peoni', target: 'peoni', actorId: 'part-peoni' }];
+    peerTargets.forEach(function (peer) {
+      const incoming = state.chat.filter(function (m) {
+        return m.userId === peer.userId && (m.ts || 0) > assistMirrorSince;
       });
-      added = true;
+      if (!incoming.length) return;
+      let added = false;
+      incoming.forEach(function (m) {
+        if (ASSIST.hasThreadMessage(peer.target, m.id)) return;
+        ASSIST.appendThread(peer.target, {
+          id: m.id, role: 'assistant', via: 'office', text: m.text || '', ts: m.ts || Date.now()
+        });
+        added = true;
+      });
+      const last = incoming[incoming.length - 1];
+      const actor = state.actors.get(peer.actorId);
+      if (actor && last.text) setBubble(actor, shortText(last.text));
+      if (added && state.tab === 'assist' && assistTarget === peer.target) renderAssist();
     });
-    const last = fromHost[fromHost.length - 1];
-    const actor = state.actors.get('host');
-    if (actor && last.text) setBubble(actor, shortText(last.text));
-    if (added && state.tab === 'assist' && assistTarget === 'chief') renderAssist();
   }
 
   /* 파트가 답하면 무대 위 그 캐릭터에 말풍선을 띄운다 */
   function speakOnStage(target, text) {
-    const id = target === 'gemini' ? 'part-gemini' : target === 'grok' ? 'part-grok' : 'host';
+    const STAGE_ID = { gemini: 'part-gemini', grok: 'part-grok', peoni: 'part-peoni' };
+    const id = STAGE_ID[target] || 'host';
     const actor = state.actors.get(id);
     if (actor && text) setBubble(actor, shortText(text), 6000);
   }
@@ -2258,13 +2283,15 @@
     BOTS.forEach(function (b) {
       state.members.set(b.id, Object.assign({}, b, { ts: now }));
     });
+    state.members.set(PARTNER.id, Object.assign({}, PARTNER, { ts: now }));
 
     state.chat = store.get(K.chat, null);
     if (!state.chat) {
       state.chat = [
-        { id: 'seed1', name: '파니', glyph: 'ㅍ', color: '#7ec45a', userId: 'host', text: '어서 오세요, 대표님. 실장 파니입니다. 오늘부터 제미나이·그록 두 파트와 함께 일합니다 🌿', ts: now - 1000 * 60 * 26 },
+        { id: 'seed1', name: '파니', glyph: 'ㅍ', color: '#7ec45a', userId: 'host', text: '어서 오세요, 대표님. 실장 파니입니다. 오늘부터 제미나이·그록 파트, 그리고 영업 퍼니와 함께 일합니다 🌿', ts: now - 1000 * 60 * 26 },
         { id: 'seed2', name: '제미나이', glyph: 'ㅈ', color: '#8fbfe8', userId: 'part-gemini', text: '문서 분석·자료 비교·코드는 제미나이 파트가 맡습니다.', ts: now - 1000 * 60 * 18 },
         { id: 'seed3', name: '그록', glyph: 'ㄱ', color: '#f0b95a', userId: 'part-grok', text: '요약·정리와 음성 전사는 그록 파트가 맡습니다. 빠르게 올릴게요.', ts: now - 1000 * 60 * 9 },
+        { id: 'seed3b', name: '퍼니', glyph: '푸', color: '#b487e8', userId: 'part-peoni', text: '영업·대외 연락은 영업 파트 퍼니가 맡습니다. 부계정(@peoni1)에서 확인해요.', ts: now - 1000 * 60 * 6 },
         { id: 'seed4', name: '파니', glyph: 'ㅍ', color: '#7ec45a', userId: 'host', text: '위쪽 조직도에서 파트를 고르거나, ‘지시’ 탭에서 바로 말씀하세요.', ts: now - 1000 * 60 * 3 }
       ];
       store.set(K.chat, state.chat);
@@ -2273,7 +2300,7 @@
     state.board = store.get(K.board, null);
     if (!state.board) {
       state.board = [
-        { id: 'b1', name: '파니', glyph: 'ㅍ', color: '#7ec45a', text: '합동 비서실 조직 개편 — 실장 파니, 산하에 제미나이·그록 두 파트.', ts: now - 1000 * 60 * 40 },
+        { id: 'b1', name: '파니', glyph: 'ㅍ', color: '#7ec45a', text: '합동 비서실 조직 — 실장 파니, 산하에 제미나이·그록 파트와 영업 퍼니.', ts: now - 1000 * 60 * 40 },
         { id: 'b2', name: '제미나이', glyph: 'ㅈ', color: '#8fbfe8', text: '자료·코드 관련 지시는 저에게 주시면 정리해 올립니다.', ts: now - 1000 * 60 * 25 },
         { id: 'b3', name: '그록', glyph: 'ㄱ', color: '#f0b95a', text: '짧은 요약이 필요하면 언제든 불러 주세요.', ts: now - 1000 * 60 * 12 }
       ];
@@ -2284,7 +2311,7 @@
     if (!state.feed) {
       state.feed = [
         { id: 'f1', text: '파니 실장이 작업실에서 근무 중이에요', icon: '🌿', ts: now - 1000 * 60 * 40 },
-        { id: 'f2', text: '제미나이·그록 두 파트가 작업실에 자리했어요', icon: '🏢', ts: now - 1000 * 60 * 20 },
+        { id: 'f2', text: '제미나이·그록·퍼니 세 파트가 작업실에 자리했어요', icon: '🏢', ts: now - 1000 * 60 * 20 },
         { id: 'f3', text: '지시 탭에서 파트를 골라 바로 말할 수 있어요', icon: '💬', ts: now - 1000 * 60 * 6 }
       ];
       store.set(K.feed, state.feed);

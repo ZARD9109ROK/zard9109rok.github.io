@@ -20,7 +20,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="../icon-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="../apple-touch-icon.png">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-<link rel="stylesheet" href="../style.css?v=20261208b">
+<link rel="stylesheet" href="../style.css?v=20261215a">
 <link rel="stylesheet" href="dashboard.css?v=20261205f">
 <!-- 대표 전용 PIN 잠금: 인증 전에는 본문을 아예 그리지 않는다 -->
 <style id="pinLockStyle">html.pin-locked{overflow:hidden;background:#0b1018}html.pin-locked body>*:not(#pinGate){visibility:hidden!important}</style>
@@ -108,7 +108,7 @@ else document.documentElement.classList.add('pin-locked');}catch(e){document.doc
     <div class="dash-head">
       <div class="dash-head-text">
         <h2 id="orgDashTitle">🏢 비서실 조직</h2>
-        <p class="dash-sub" id="orgDashSub">실장 파니가 지시를 나누고, 두 파트가 맡아 처리합니다</p>
+        <p class="dash-sub" id="orgDashSub">실장 파니가 지시를 나누고, 제미나이·그록 파트와 영업 퍼니가 맡아 처리합니다</p>
       </div>
       <button class="btn btn-ghost dash-toggle" id="btnKeys" type="button">🔑 API 키</button>
     </div>
@@ -206,7 +206,7 @@ else document.documentElement.classList.add('pin-locked');}catch(e){document.doc
         <ul class="mile-list">
           <li class="mile">
             <span class="mile-icon" aria-hidden="true">🏢</span>
-            <span class="mile-body"><strong>비서실 조직 개편</strong><small>실장 파니 아래 제미나이·그록 두 파트. 조직도에서 파트를 골라 바로 지시하고 답을 받아요</small></span>
+            <span class="mile-body"><strong>비서실 조직 개편</strong><small>실장 파니 아래 제미나이·그록 파트와 영업 퍼니(@peoni1). 조직도에서 파트를 골라 바로 지시하고 답을 받아요</small></span>
             <time class="mile-time" datetime="2026-12-05">12.05</time>
           </li>
           <li class="mile">
@@ -263,7 +263,7 @@ else document.documentElement.classList.add('pin-locked');}catch(e){document.doc
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
 <script src="../firebase-config.js"></script>
-<script src="../assistants.js?v=20261205f"></script>
-<script src="dashboard.js?v=20261205f"></script>
+<script src="../assistants.js?v=20261215a"></script>
+<script src="dashboard.js?v=20261215a"></script>
 </body>
 </html>

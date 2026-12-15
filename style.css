@@ -1360,6 +1360,17 @@ button.org-node:focus-visible { outline: 3px solid #6d9fd8; outline-offset: 2px;
 }
 .org-node--part { flex: 1; }
 
+/* 파트 3 · 영업 퍼니 — 부계정(@peoni1) 피클 자리. 보라 톤으로 파니 실장과 구분한다 */
+.org-node--peoni {
+  background: linear-gradient(170deg, #f8f2ff, #efe4fd);
+  border-color: rgba(180, 135, 232, .5);
+}
+.org-node--peoni:hover { border-color: rgba(180, 135, 232, .8); }
+.org-node--peoni .org-av {
+  background: linear-gradient(170deg, #d9c2f7, #b487e8 55%, #8f5fd0);
+  color: #fdf7ff;
+}
+
 .org-av {
   flex: none;
   width: 34px;
@@ -1423,10 +1434,10 @@ button.org-node:hover .org-go { background: rgba(126, 196, 90, .3); }
   border-bottom: 1px solid var(--line);
   background: var(--paper-3);
 }
-.assist-targets { display: flex; gap: 5px; }
+.assist-targets { display: flex; gap: 5px; flex-wrap: wrap; }
 .assist-chip {
-  flex: 1;
-  min-width: 0;
+  flex: 1 1 0;
+  min-width: 60px;
   display: flex;
   align-items: center;
   justify-content: center;
