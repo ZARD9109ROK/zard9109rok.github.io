@@ -1618,6 +1618,12 @@ button.org-node:hover .org-go { background: rgba(126, 196, 90, .3); }
   .org-parts { flex-direction: column; }
 }
 
+/* 세 파트 + 실장 = 칩 넷 — 좁은 화면(폴드 전면창)에서는 두 줄로 나눠 이름을 줄이지 않는다 */
+@media (max-width: 400px) {
+  .assist-targets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+  .assist-chip { min-width: 0; }
+}
+
 @media (max-width: 760px) {
   .org-wrap { padding: 0 12px 12px; }
   .org-card { padding: 14px; border-radius: 18px; }

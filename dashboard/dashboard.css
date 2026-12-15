@@ -528,3 +528,9 @@
   .ask-targets .assist-chip { flex: 1; min-width: 0; }
   .ask-row .btn { padding: 9px 12px; }
 }
+
+/* 좁은 화면에서는 지시 대상 칩 네 개를 두 줄로 */
+@media (max-width: 400px) {
+  .ask-targets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ask-targets .assist-chip { min-width: 0; }
+}
