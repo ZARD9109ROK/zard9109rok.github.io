@@ -1082,8 +1082,10 @@
         const base = anchors[i % anchors.length];
         const ring = Math.floor(i / anchors.length);
         a.pos = {
-          x: base.x + (ring ? (ring % 2 ? 3.4 : -3.4) * ring : 0),
-          y: base.y + (ring ? 1.6 * ring : 0)
+          // 자리가 모자라 두 번째 줄로 밀릴 때는 앞 사람 이름표와 겹치지 않게 넉넉히 띄운다
+          // (2026-12-17: 네 파트 + 실장 다섯이 작업실에 모이면서 3.4/1.6 은 겹쳤다)
+          x: base.x + (ring ? (ring % 2 ? 6.5 : -6.5) * ring : 0),
+          y: base.y + (ring ? 3.2 * ring : 0)
         };
         placeActor(a);
         paintActor(a);
