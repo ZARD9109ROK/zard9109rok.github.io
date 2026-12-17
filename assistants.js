@@ -1,8 +1,9 @@
 /* =====================================================================
    합동 비서실 · 비서 파트 공용 모듈 (assistants.js)
    ---------------------------------------------------------------------
-   · 조직: 대표(종원) → 총괄 실장 파니 → 제미나이·그록 파트 + 영업 퍼니
+   · 조직: 대표(종원) → 총괄 실장 파니 → 제미나이·그록 파트 + 영업 퍼니 + 통합 대시보드 포니
      (2026-12-15: 대표님 부계정 피클 퍼니(@peoni1)가 파트 3 · 영업으로 합류)
+     (2026-12-17: 태블릿 부부계정 피클 포니(@poni98)가 파트 4 · 통합 대시보드로 합류)
    · 오피스(index.html)와 대시보드(dashboard/)가 함께 쓴다.
 
    [지켜야 할 것]
@@ -30,7 +31,7 @@
     },
     chief: {
       id: 'chief', name: '파니', role: '총괄 실장', glyph: 'ㅍ', color: '#7ec45a',
-      duty: '지시를 세 파트에 나눕니다',
+      duty: '지시를 네 파트에 나눕니다',
       route: 'office'
     },
     parts: [
@@ -46,8 +47,20 @@
         id: 'peoni', name: '퍼니', role: '파트 3 · 영업', glyph: '푸', color: '#b487e8',
         duty: '영업·대외 연락 · 부계정 피클(@peoni1)', route: 'peoni',
         handle: '@peoni1'
+      },
+      {
+        id: 'poni', name: '포니', role: '파트 4 · 통합 대시보드', glyph: '포', color: '#e58fb8',
+        duty: '통합 대시보드 · 태블릿 계정 피클(@poni98)', route: 'poni',
+        handle: '@poni98'
       }
     ]
+  };
+
+  /* 다른 계정의 피클(파트 3·4) — API 키로 부르지 않고 오피스 채팅으로 지시를 넘긴다.
+     그 계정에서 피클이 직접 확인해 같은 채팅에 답을 올린다. */
+  var PEER = {
+    peoni: { where: '대표님 부계정(@peoni1)', userId: 'peoni', stageId: 'part-peoni' },
+    poni: { where: '태블릿 부부계정(@poni98)', userId: 'poni', stageId: 'part-poni' }
   };
 
   /* 지시 대상 id — 실장 + 모든 파트 (대화 기록도 이 목록으로 관리한다) */
@@ -56,6 +69,10 @@
   function partById(id) {
     return ORG.parts.filter(function (p) { return p.id === id; })[0] || null;
   }
+  function isPeer(node) {
+    return !!(node && node.route && Object.prototype.hasOwnProperty.call(PEER, node.route));
+  }
+  function peerInfo(node) { return isPeer(node) ? PEER[node.route] : null; }
 
   /* ------------------------------ 제공자 정의 ------------------------------ */
   var PROVIDERS = {
@@ -133,7 +150,7 @@
       if (!obj || typeof obj !== 'object') obj = {};
       TARGET_IDS.forEach(function (id) { if (!Array.isArray(obj[id])) obj[id] = []; });
       return obj;
-    } catch (e) { return { chief: [], gemini: [], grok: [], peoni: [] }; }
+    } catch (e) { return { chief: [], gemini: [], grok: [], peoni: [], poni: [] }; }
   }
   function saveThreads(threads) {
     TARGET_IDS.forEach(function (id) {
@@ -383,14 +400,14 @@
   /* ------------------------------ 실장 경유 문구 ------------------------------ */
   function prefixFor(target) {
     var part = partById(target);
-    if (part && part.route === 'peoni') return '[퍼니] ';
+    if (isPeer(part)) return '[' + part.name + '] ';
     if (part) return '[' + part.name + ' 파트] ';
     if (target === 'chief') return '[파니 실장] ';
     return '';
   }
 
   function routeLabel(part) {
-    if (part.route === 'peoni') return '부계정에서 직접 확인';
+    if (isPeer(part)) return '다른 계정에서 직접 확인';
     if (!part.provider && part.route === 'office') return '채팅으로 전달 · 10분 주기 확인';
     if (!part.provider) return '';
     if (hasKey(part.provider)) return '직접 호출 · ' + getModel(part.provider);
@@ -418,8 +435,9 @@
     n.style.setProperty('--org-c', node.color || '#7ec45a');
     if (node.id === 'ceo') n.classList.add('org-node--ceo');
     if (node.id === 'chief') n.classList.add('org-node--chief');
-    if (node.provider || node.route === 'peoni') n.classList.add('org-node--part');
+    if (node.provider || isPeer(node)) n.classList.add('org-node--part');
     if (node.route === 'peoni') n.classList.add('org-node--peoni');
+    if (node.route === 'poni') n.classList.add('org-node--poni');
 
     var av = el('span', 'org-av', node.glyph || 'ㅍ');
     av.setAttribute('aria-hidden', 'true');
@@ -432,7 +450,7 @@
     body.appendChild(name);
     body.appendChild(el('span', 'org-duty', node.duty || ''));
 
-    if (node.provider || node.route === 'office' || node.route === 'peoni') {
+    if (node.provider || node.route === 'office' || isPeer(node)) {
       var meta = el('span', 'org-meta');
       var on = node.provider ? hasKey(node.provider) : true;
       meta.appendChild(el('i', 'org-dot' + (on ? ' is-on' : '')));
@@ -458,7 +476,7 @@
   /**
    * 조직도를 container 안에 그린다.
    * @param {HTMLElement} container
-   * @param {(target:string)=>void} onPick  대상(chief|gemini|grok|peoni)을 골랐을 때
+   * @param {(target:string)=>void} onPick  대상(chief|gemini|grok|peoni|poni)을 골랐을 때
    */
   function renderOrg(container, onPick) {
     if (!container) return;
@@ -625,7 +643,7 @@
       var h2 = el('h2', null, 'API 키 설정');
       h2.id = 'apiKeysTitle';
       head.appendChild(h2);
-      head.appendChild(el('p', null, '제미나이·그록 파트에 브라우저에서 바로 물어보려면 각 서비스의 키가 필요해요. 영업 퍼니(@peoni1)는 부계정 피클이라 키 없이 오피스 채팅으로 전달됩니다.'));
+      head.appendChild(el('p', null, '제미나이·그록 파트에 브라우저에서 바로 물어보려면 각 서비스의 키가 필요해요. 영업 퍼니(@peoni1)·통합 대시보드 포니(@poni98)는 다른 계정의 피클이라 키 없이 오피스 채팅으로 전달됩니다.'));
       dialog.appendChild(head);
 
       var note = el('p', 'key-note');
@@ -679,6 +697,8 @@
     routeLabel: routeLabel,
     isTarget: isTarget,
     partById: partById,
+    isPeer: isPeer,
+    peerInfo: peerInfo,
     TARGET_IDS: TARGET_IDS,
     getThread: getThread,
     appendThread: appendThread,

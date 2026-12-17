@@ -20,7 +20,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="../icon-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="../apple-touch-icon.png">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-<link rel="stylesheet" href="../style.css?v=20261215b">
+<link rel="stylesheet" href="../style.css?v=20261217a">
 <link rel="stylesheet" href="dashboard.css?v=20261215b">
 <!-- 대표 전용 PIN 잠금: 인증 전에는 본문을 아예 그리지 않는다 -->
 <style id="pinLockStyle">html.pin-locked{overflow:hidden;background:#0b1018}html.pin-locked body>*:not(#pinGate){visibility:hidden!important}</style>
@@ -108,7 +108,7 @@ else document.documentElement.classList.add('pin-locked');}catch(e){document.doc
     <div class="dash-head">
       <div class="dash-head-text">
         <h2 id="orgDashTitle">🏢 비서실 조직</h2>
-        <p class="dash-sub" id="orgDashSub">실장 파니가 지시를 나누고, 제미나이·그록 파트와 영업 퍼니가 맡아 처리합니다</p>
+        <p class="dash-sub" id="orgDashSub">실장 파니가 지시를 나누고, 제미나이·그록 파트와 영업 퍼니, 통합 대시보드 포니가 맡아 처리합니다</p>
       </div>
       <button class="btn btn-ghost dash-toggle" id="btnKeys" type="button">🔑 API 키</button>
     </div>
@@ -205,6 +205,11 @@ else document.documentElement.classList.add('pin-locked');}catch(e){document.doc
         </div>
         <ul class="mile-list">
           <li class="mile">
+            <span class="mile-icon" aria-hidden="true">🐴</span>
+            <span class="mile-body"><strong>파트 4 · 통합 대시보드 포니 합류</strong><small>태블릿 부부계정 피클 포니(@poni98)가 파트 4로 합류 — 조직도·3D 무대·지시 대상·대시보드에 분홍 포니 캐릭터가 나란히 섰어요</small></span>
+            <time class="mile-time" datetime="2026-12-17">12.17</time>
+          </li>
+          <li class="mile">
             <span class="mile-icon" aria-hidden="true">📔</span>
             <span class="mile-body"><strong>2027 달력 2종 협업 완성</strong><small>파니 단청 십이지신 달력 세트(A4 인쇄용·굿노트용·스티커 12종·가이드) · 퍼니(@peoni1) 수묵화 달력(A4 13p PDF·썸네일·미리보기) — 크몽 등록만 남았어요</small></span>
             <time class="mile-time" datetime="2026-12-15">12.15</time>
@@ -278,7 +283,7 @@ else document.documentElement.classList.add('pin-locked');}catch(e){document.doc
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
 <script src="../firebase-config.js"></script>
-<script src="../assistants.js?v=20261215d"></script>
-<script src="dashboard.js?v=20261215a"></script>
+<script src="../assistants.js?v=20261217a"></script>
+<script src="dashboard.js?v=20261217a"></script>
 </body>
 </html>

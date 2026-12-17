@@ -1371,6 +1371,17 @@ button.org-node:focus-visible { outline: 3px solid #6d9fd8; outline-offset: 2px;
   color: #fdf7ff;
 }
 
+/* 파트 4 · 통합 대시보드 포니 — 태블릿 부부계정(@poni98) 피클 자리. 분홍 톤 */
+.org-node--poni {
+  background: linear-gradient(170deg, #fff3f8, #fbe4ee);
+  border-color: rgba(229, 143, 184, .5);
+}
+.org-node--poni:hover { border-color: rgba(229, 143, 184, .8); }
+.org-node--poni .org-av {
+  background: linear-gradient(170deg, #f7c6dc, #e58fb8 55%, #c56a94);
+  color: #fff7fb;
+}
+
 .org-av {
   flex: none;
   width: 34px;

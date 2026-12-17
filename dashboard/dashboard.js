@@ -148,6 +148,7 @@
   var askBusy = false;
   var chiefPendingSince = 0;
   var pendingFrom = 'host';
+  var pendingLabel = '파니 실장';
 
   function askNode(id) {
     if (!ASSIST) return null;
@@ -155,7 +156,7 @@
     return ASSIST.ORG.parts.filter(function (p) { return p.id === id; })[0] || ASSIST.ORG.chief;
   }
 
-  /* 지시 대상 — 실장 + 각 파트(제미나이·그록·퍼니) */
+  /* 지시 대상 — 실장 + 각 파트(제미나이·그록·퍼니·포니) */
   function isAskTarget(id) {
     if (id === 'chief') return true;
     return !!ASSIST && ASSIST.ORG.parts.some(function (p) { return p.id === id; });
@@ -175,8 +176,8 @@
     if (!sub) return;
     if (askTarget === 'chief') {
       sub.textContent = '실장에게 보내면 채팅으로 전달되고, 10분 주기로 답이 올라옵니다';
-    } else if (node && node.route === 'peoni') {
-      sub.textContent = '오피스 채팅으로 전달 · 부계정(@peoni1) 피클 퍼니가 확인해 답합니다';
+    } else if (node && ASSIST.isPeer(node)) {
+      sub.textContent = '오피스 채팅으로 전달 · ' + ASSIST.peerInfo(node).where + ' 피클 ' + node.name + '가 확인해 답합니다';
     } else if (node && ASSIST.hasKey(node.provider)) {
       sub.textContent = node.name + ' 파트에 브라우저에서 바로 물어봅니다 · ' + ASSIST.getModel(node.provider);
     } else {
@@ -223,6 +224,8 @@
       reply('bad', '실시간 연결 전이라 전달하지 못했어요. 잠시 뒤 다시 시도해 주세요.', true);
       return;
     }
+    var askTo = askNode(target);
+    var peer = ASSIST.isPeer(askTo) ? ASSIST.peerInfo(askTo) : null;
     var payload = {
       name: '종원 대표', glyph: 'ㄷ', color: '#e9b96a',
       userId: 'dashboard-ceo', to: target,
@@ -230,9 +233,10 @@
     };
     fb.push(fb.ref(db, 'office/chat'), payload).then(function () {
       chiefPendingSince = payload.ts;
-      pendingFrom = target === 'peoni' ? 'peoni' : 'host';
-      reply('', target === 'peoni'
-        ? '퍼니에게 전달했어요. 답이 오면 여기와 오피스 채팅에 올라옵니다(부계정 확인).'
+      pendingFrom = peer ? peer.userId : 'host';
+      pendingLabel = peer ? askTo.name : '파니 실장';
+      reply('', peer
+        ? askTo.name + '에게 전달했어요. 답이 오면 여기와 오피스 채팅에 올라옵니다(' + peer.where + ' 확인).'
         : '실장에게 전달했어요. 답이 오면 여기와 오피스 채팅에 올라옵니다(10분 주기 확인).');
     }, function (err) {
       console.warn('[대시보드] 지시 전달 실패:', err);
@@ -282,7 +286,7 @@
     });
     if (!latest) return;
     chiefPendingSince = 0;
-    reply('ok', (pendingFrom === 'peoni' ? '퍼니 · ' : '파니 실장 · ') + latest.text);
+    reply('ok', (pendingLabel || '파니 실장') + ' · ' + latest.text);
   }
 
   /* ------------------------------ KPI 계산 ------------------------------ */
