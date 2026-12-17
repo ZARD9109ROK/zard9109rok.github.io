@@ -1448,7 +1448,7 @@ button.org-node:hover .org-go { background: rgba(126, 196, 90, .3); }
 .assist-targets { display: flex; gap: 5px; flex-wrap: wrap; }
 .assist-chip {
   flex: 1 1 0;
-  min-width: 60px;
+  min-width: 96px;
   display: flex;
   align-items: center;
   justify-content: center;
